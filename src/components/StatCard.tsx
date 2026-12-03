@@ -1,8 +1,18 @@
 import Link from "next/link";
 import clsx from "clsx";
 import Icon from "@/components/Icon";
+import Sparkline from "@/components/charts/Sparkline";
 
 export type StatTone = "default" | "good" | "warn" | "bad";
+
+/** Change against a previous period. `tone` says whether it is good news. */
+export type StatDelta = {
+  text: string;
+  direction: "up" | "down" | "same";
+  tone: "good" | "bad" | "neutral";
+  /** Screen-reader / tooltip context, e.g. "vs 24–30 Nov". */
+  title?: string;
+};
 
 type Props = {
   label: string;
@@ -16,6 +26,9 @@ type Props = {
   /** 0–100 */
   progress?: number;
   size?: "sm" | "md";
+  delta?: StatDelta;
+  /** Values per period bucket, drawn as a sparkline. */
+  trend?: readonly (number | null)[];
   /** "card" = standalone; "tile" = quiet inset tile inside another card */
   surface?: "card" | "tile";
   className?: string;
@@ -27,6 +40,36 @@ const TONE_BAR: Record<StatTone, string> = {
   warn: "bg-amber-500",
   bad: "bg-red-500",
 };
+
+const DELTA_TONE: Record<StatDelta["tone"], string> = {
+  good: "text-green-700 dark:text-green-400",
+  bad: "text-red-700 dark:text-red-400",
+  neutral: "text-slate-500 dark:text-slate-400",
+};
+
+const DELTA_ARROW: Record<StatDelta["direction"], string> = {
+  up: "M6 2 10 7H2z",
+  down: "M6 10 2 5h8z",
+  same: "M2 5h8v2H2z",
+};
+
+function DeltaText({ delta }: { delta: StatDelta }) {
+  return (
+    <span
+      className={clsx(
+        "inline-flex items-center gap-0.5 text-xs font-medium tabular-nums",
+        DELTA_TONE[delta.tone]
+      )}
+      title={delta.title}
+    >
+      <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" aria-hidden>
+        <path d={DELTA_ARROW[delta.direction]} fill="currentColor" />
+      </svg>
+      {delta.text}
+      {delta.title && <span className="sr-only"> {delta.title}</span>}
+    </span>
+  );
+}
 
 const TONE_BADGE: Record<StatTone, string> = {
   default: "badge-muted",
@@ -46,6 +89,8 @@ export default function StatCard({
   status,
   progress,
   size = "md",
+  delta,
+  trend,
   surface = "card",
   className,
 }: Props) {
@@ -69,14 +114,25 @@ export default function StatCard({
           <Icon name={icon} className="h-4 w-4 shrink-0 text-brand-500" />
         )}
       </div>
-      <p
-        className={clsx(
-          "mt-1 font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-100",
-          size === "sm" ? "text-lg" : "text-2xl"
+      <div className="mt-1 flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p
+            className={clsx(
+              "font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-100",
+              size === "sm" ? "text-lg" : "text-2xl"
+            )}
+          >
+            {value}
+          </p>
+          {delta && <DeltaText delta={delta} />}
+        </div>
+        {trend && (
+          <Sparkline
+            values={trend}
+            className="mb-1 shrink-0 text-brand-500 dark:text-brand-400"
+          />
         )}
-      >
-        {value}
-      </p>
+      </div>
       {pct !== undefined && (
         <div
           className="progress-track mt-2 h-1.5 w-full overflow-hidden rounded-full"

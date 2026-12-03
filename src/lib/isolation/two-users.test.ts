@@ -346,6 +346,7 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
     const weather = await import("@/lib/queries/weather");
     const work = await import("@/lib/queries/work");
     const { buildReport } = await import("@/lib/reports");
+    const { parseReportRange } = await import("@/lib/reports/range");
 
     const now = new Date();
     const from = date.addDays(now, -40);
@@ -406,9 +407,9 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
       weather.getWeatherPreference(userId),
       work.getWorkDay(userId, dayKey),
       work.getWorkLinkOptions(userId),
-      buildReport(userId, "daily"),
-      buildReport(userId, "weekly"),
-      buildReport(userId, "monthly"),
+      buildReport(userId, parseReportRange({ range: "day" }), []),
+      buildReport(userId, parseReportRange({ range: "month" }), []),
+      buildReport(userId, parseReportRange({ range: "90d" }), []),
     ]);
   }
 

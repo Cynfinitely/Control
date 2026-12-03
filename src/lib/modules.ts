@@ -174,7 +174,7 @@ export const MODULES = [
     icon: "chart",
     href: "/dashboard/reports",
     description:
-      "Daily, weekly and monthly numbers across the modules you use.",
+      "Trends, scores and insights across your modules for any date range.",
   },
 ] as const satisfies readonly {
   id: string;
