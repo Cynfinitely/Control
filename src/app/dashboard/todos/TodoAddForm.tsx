@@ -6,7 +6,7 @@ import SubmitButton from "@/components/SubmitButton";
 import Icon from "@/components/Icon";
 import { MAX_TITLE_LENGTH } from "@/lib/todo-meta";
 import { createTodo } from "./actions";
-import PillPicker from "./PillPicker";
+import PillPicker from "@/components/PillPicker";
 import {
   PRIORITY_OPTIONS,
   SLOT_OPTIONS,

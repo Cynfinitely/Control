@@ -4,7 +4,7 @@ import {
   TIME_SLOTS,
   type TimeSlot,
 } from "@/lib/todo-meta";
-import type { PillOption } from "./PillPicker";
+import type { PillOption } from "@/components/PillPicker";
 
 /** Work / After work / Anytime ("" = anytime). */
 export const SLOT_OPTIONS: PillOption[] = [
