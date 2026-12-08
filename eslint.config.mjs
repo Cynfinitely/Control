@@ -20,5 +20,7 @@ export default defineConfig([
     "build/**",
     "next-env.d.ts",
     "graphify-out/**",
+    // Local runtime files written by the modernize tool (gitignored).
+    ".github/modernize/**",
   ]),
 ]);
