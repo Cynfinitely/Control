@@ -8,6 +8,17 @@ import { getUserId, str, optStr, num, parseDate } from "@/lib/actions";
 import { revalidateUserCache } from "@/lib/cache";
 import { toDateInputValue } from "@/lib/date";
 import { success, failure, type ActionResult } from "@/lib/action-result";
+import { cleanExerciseName } from "@/lib/exercise/strength";
+
+const MAX_DURATION_MIN = 24 * 60;
+const MAX_REPS = 1000;
+const MAX_WEIGHT_KG = 1000;
+const MAX_SET_SEC = 6 * 60 * 60;
+
+/** Next `order` value: one past the highest, so deletions never cause ties. */
+function nextOrder(max: number | null | undefined): number {
+  return max == null ? 0 : max + 1;
+}
 
 function invalidateExercise(userId: string, workoutId?: string) {
   revalidateUserCache(userId, "dashboard", "exercise");
@@ -90,6 +101,8 @@ export async function createCardioWorkout(
     : null;
   if (durationMin !== null && durationMin < 0)
     return failure("Duration can't be negative.");
+  if (durationMin !== null && durationMin > MAX_DURATION_MIN)
+    return failure("Duration must be under 24 hours.");
   const notes = optStr(formData.get("notes"));
 
   let name = str(formData.get("name"));
@@ -109,16 +122,14 @@ export async function createCardioWorkout(
     const km = num(formData.get("distanceKm"));
     if (km < 0) return failure("Distance can't be negative.");
     distanceM = km > 0 ? km * 1000 : null;
-    const walkKind = str(formData.get("walkKind")) || "outdoor";
+    const walkKind =
+      str(formData.get("walkKind")) === "indoor" ? "indoor" : "outdoor";
     const kindLabel = walkKind === "indoor" ? "Indoor" : "Outdoor";
     if (!name) {
       name = distanceM
         ? `${kindLabel} walk ${(distanceM / 1000).toFixed(1)} km`
         : `${kindLabel} walk`;
     }
-    const walkNotes = [notes, walkKind ? `(${walkKind})` : null]
-      .filter(Boolean)
-      .join(" ");
     await prisma.workout.create({
       data: {
         userId,
@@ -128,7 +139,7 @@ export async function createCardioWorkout(
         date,
         durationMin,
         distanceM,
-        notes: walkNotes || null,
+        notes,
       },
     });
     await incrementLinkedGoals(userId, "workout", date);
@@ -163,6 +174,64 @@ export async function createCardioWorkout(
   );
 }
 
+/** Edit a logged workout's details. Moving its date moves its goal credit. */
+export async function updateWorkout(formData: FormData): Promise<ActionResult> {
+  const userId = await getUserId();
+  const id = str(formData.get("id"));
+  const existing = await prisma.workout.findFirst({
+    where: { id, userId, deletedAt: null },
+    select: { id: true, date: true, activityType: true },
+  });
+  if (!existing) return failure("Workout not found.");
+
+  const name = str(formData.get("name"));
+  if (!name) return failure("Give the workout a name.");
+  if (name.length > 100) return failure("Keep the name under 100 characters.");
+  const date = parseDate(formData.get("date"));
+
+  const rawDuration = str(formData.get("durationMin"));
+  const durationMin = rawDuration ? num(rawDuration, NaN) : null;
+  if (
+    durationMin !== null &&
+    (isNaN(durationMin) || durationMin < 0 || durationMin > MAX_DURATION_MIN)
+  ) {
+    return failure("Duration must be between 0 and 24 hours.");
+  }
+
+  // Runs and walks are entered in km, swims in metres.
+  const inKm =
+    existing.activityType === "run" || existing.activityType === "walk";
+  const rawDistance = str(formData.get(inKm ? "distanceKm" : "distanceM"));
+  let distanceM: number | null = null;
+  if (rawDistance && existing.activityType !== "gym") {
+    const value = num(rawDistance, NaN);
+    if (isNaN(value) || value < 0) return failure("Enter a valid distance.");
+    distanceM =
+      value > 0 ? Math.round((inKm ? value * 1000 : value) * 10) / 10 : null;
+  }
+
+  const walkKindRaw = str(formData.get("walkKind"));
+  await prisma.workout.update({
+    where: { id },
+    data: {
+      name,
+      date,
+      durationMin: durationMin === null ? null : Math.round(durationMin),
+      ...(existing.activityType !== "gym" ? { distanceM } : {}),
+      ...(existing.activityType === "walk"
+        ? { walkKind: walkKindRaw === "indoor" ? "indoor" : "outdoor" }
+        : {}),
+      notes: optStr(formData.get("notes")),
+    },
+  });
+  if (toDateInputValue(existing.date) !== toDateInputValue(date)) {
+    await decrementLinkedGoals(userId, "workout", existing.date);
+    await incrementLinkedGoals(userId, "workout", date);
+  }
+  invalidateExercise(userId, id);
+  return success("Workout updated");
+}
+
 export async function deleteWorkout(formData: FormData): Promise<ActionResult> {
   const userId = await getUserId();
   const id = str(formData.get("id"));
@@ -188,13 +257,22 @@ export async function addExercise(formData: FormData): Promise<ActionResult> {
   const workoutId = str(formData.get("workoutId"));
   const name = str(formData.get("name"));
   if (!name) return failure("Enter an exercise name.");
+  if (name.length > 100) return failure("Keep the name under 100 characters.");
   const owns = await prisma.workout.findFirst({
-    where: { id: workoutId, userId },
+    where: { id: workoutId, userId, deletedAt: null },
+    select: { id: true },
   });
   if (!owns) return failure("Workout not found.");
-  const count = await prisma.workoutExercise.count({ where: { workoutId } });
+  const { _max } = await prisma.workoutExercise.aggregate({
+    where: { workoutId },
+    _max: { order: true },
+  });
   await prisma.workoutExercise.create({
-    data: { workoutId, name, order: count },
+    data: {
+      workoutId,
+      name: cleanExerciseName(name),
+      order: nextOrder(_max.order),
+    },
   });
   invalidateExercise(userId, workoutId);
   return success("Exercise added");
@@ -207,7 +285,8 @@ export async function deleteExercise(
   const id = str(formData.get("id"));
   const workoutId = str(formData.get("workoutId"));
   const ex = await prisma.workoutExercise.findFirst({
-    where: { id, workout: { userId } },
+    where: { id, workout: { userId, deletedAt: null } },
+    select: { id: true },
   });
   if (!ex) return failure("Exercise not found.");
   await prisma.workoutExercise.delete({ where: { id } });
@@ -220,30 +299,80 @@ export async function addSet(formData: FormData): Promise<ActionResult> {
   const workoutExerciseId = str(formData.get("workoutExerciseId"));
   const workoutId = str(formData.get("workoutId"));
   const ex = await prisma.workoutExercise.findFirst({
-    where: { id: workoutExerciseId, workout: { userId } },
+    where: { id: workoutExerciseId, workout: { userId, deletedAt: null } },
+    select: { id: true },
   });
   if (!ex) return failure("Exercise not found.");
-  const reps = formData.get("reps") ? num(formData.get("reps")) : null;
-  const weightKg = formData.get("weightKg")
-    ? num(formData.get("weightKg"))
-    : null;
-  const durationSec = formData.get("durationSec")
-    ? num(formData.get("durationSec"))
-    : null;
-  if (reps === null && weightKg === null && durationSec === null) {
-    return failure("Enter reps, weight or duration for the set.");
-  }
-  if ((reps ?? 0) < 0 || (weightKg ?? 0) < 0 || (durationSec ?? 0) < 0) {
-    return failure("Set values can't be negative.");
-  }
-  const count = await prisma.exerciseSet.count({
-    where: { workoutExerciseId },
-  });
+  const values = parseSetValues(formData);
+  if ("error" in values) return failure(values.error);
+  const [{ _max }, count] = await Promise.all([
+    prisma.exerciseSet.aggregate({
+      where: { workoutExerciseId },
+      _max: { order: true },
+    }),
+    prisma.exerciseSet.count({ where: { workoutExerciseId } }),
+  ]);
   await prisma.exerciseSet.create({
-    data: { workoutExerciseId, reps, weightKg, durationSec, order: count },
+    data: { workoutExerciseId, ...values, order: nextOrder(_max.order) },
   });
   invalidateExercise(userId, workoutId);
   return success(`Set ${count + 1} added`);
+}
+
+type SetValues = {
+  reps: number | null;
+  weightKg: number | null;
+  durationSec: number | null;
+};
+
+/** Reads and validates reps / weight / time from a set form. */
+function parseSetValues(formData: FormData): SetValues | { error: string } {
+  const read = (key: string) => {
+    const raw = formData.get(key);
+    return raw === null || String(raw).trim() === "" ? null : num(raw, NaN);
+  };
+  const reps = read("reps");
+  const weightKg = read("weightKg");
+  const durationSec = read("durationSec");
+  if (reps === null && weightKg === null && durationSec === null) {
+    return { error: "Enter reps, weight or duration for the set." };
+  }
+  if ([reps, weightKg, durationSec].some(v => v !== null && isNaN(v))) {
+    return { error: "Set values must be numbers." };
+  }
+  if ((reps ?? 0) < 0 || (weightKg ?? 0) < 0 || (durationSec ?? 0) < 0) {
+    return { error: "Set values can't be negative." };
+  }
+  if (reps !== null && (!Number.isInteger(reps) || reps > MAX_REPS)) {
+    return { error: `Reps must be a whole number up to ${MAX_REPS}.` };
+  }
+  if (weightKg !== null && weightKg > MAX_WEIGHT_KG) {
+    return { error: `Weight must be under ${MAX_WEIGHT_KG} kg.` };
+  }
+  if (durationSec !== null && durationSec > MAX_SET_SEC) {
+    return { error: "Time must be under 6 hours." };
+  }
+  return {
+    reps,
+    weightKg: weightKg === null ? null : Math.round(weightKg * 100) / 100,
+    durationSec: durationSec === null ? null : Math.round(durationSec),
+  };
+}
+
+export async function updateSet(formData: FormData): Promise<ActionResult> {
+  const userId = await getUserId();
+  const id = str(formData.get("id"));
+  const workoutId = str(formData.get("workoutId"));
+  const set = await prisma.exerciseSet.findFirst({
+    where: { id, workoutExercise: { workout: { userId, deletedAt: null } } },
+    select: { id: true },
+  });
+  if (!set) return failure("Set not found.");
+  const values = parseSetValues(formData);
+  if ("error" in values) return failure(values.error);
+  await prisma.exerciseSet.update({ where: { id }, data: values });
+  invalidateExercise(userId, workoutId);
+  return success("Set updated");
 }
 
 export async function deleteSet(formData: FormData): Promise<ActionResult> {
@@ -251,60 +380,11 @@ export async function deleteSet(formData: FormData): Promise<ActionResult> {
   const id = str(formData.get("id"));
   const workoutId = str(formData.get("workoutId"));
   const set = await prisma.exerciseSet.findFirst({
-    where: { id, workoutExercise: { workout: { userId } } },
+    where: { id, workoutExercise: { workout: { userId, deletedAt: null } } },
+    select: { id: true },
   });
   if (!set) return failure("Set not found.");
   await prisma.exerciseSet.delete({ where: { id } });
   invalidateExercise(userId, workoutId);
   return success("Set deleted");
-}
-
-export async function logWeight(formData: FormData): Promise<ActionResult> {
-  const userId = await getUserId();
-  const weightKg = num(formData.get("weightKg"));
-  if (!(weightKg > 0)) return failure("Enter a weight above 0 kg.");
-  await prisma.bodyWeightLog.create({
-    data: { userId, weightKg, date: parseDate(formData.get("date")) },
-  });
-  invalidateExercise(userId);
-  return success("Weight logged");
-}
-
-export async function logMeasurement(
-  formData: FormData
-): Promise<ActionResult> {
-  const userId = await getUserId();
-  const label = str(formData.get("label"));
-  const valueCm = num(formData.get("valueCm"));
-  if (!label) return failure("Enter what you measured, e.g. waist.");
-  if (!(valueCm > 0)) return failure("Enter a measurement above 0 cm.");
-  await prisma.bodyMeasurement.create({
-    data: { userId, label, valueCm, date: parseDate(formData.get("date")) },
-  });
-  invalidateExercise(userId);
-  return success("Measurement logged");
-}
-
-export async function deleteWeight(formData: FormData): Promise<ActionResult> {
-  const userId = await getUserId();
-  const id = str(formData.get("id"));
-  const result = await prisma.bodyWeightLog.deleteMany({
-    where: { id, userId },
-  });
-  if (result.count === 0) return failure("Entry not found.");
-  invalidateExercise(userId);
-  return success("Weight entry deleted");
-}
-
-export async function deleteMeasurement(
-  formData: FormData
-): Promise<ActionResult> {
-  const userId = await getUserId();
-  const id = str(formData.get("id"));
-  const result = await prisma.bodyMeasurement.deleteMany({
-    where: { id, userId },
-  });
-  if (result.count === 0) return failure("Entry not found.");
-  invalidateExercise(userId);
-  return success("Measurement deleted");
 }

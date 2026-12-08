@@ -32,23 +32,31 @@ export function StartWorkoutForm({
   programName,
   todayValue,
   className,
+  label = "Start workout",
+  variant = "button",
 }: {
   programId: string;
   programName: string;
   todayValue: string;
   className?: string;
+  label?: string;
+  variant?: "button" | "chip";
 }) {
   return (
     <ActionForm action={startWorkoutFromProgram} className={className}>
       <input type="hidden" name="programId" value={programId} />
       <input type="hidden" name="date" value={todayValue} />
       <SubmitButton
-        className="btn-primary touch-target w-full sm:w-auto"
+        className={
+          variant === "chip"
+            ? "chip bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100 dark:bg-brand-950 dark:text-brand-200 dark:ring-brand-800 dark:hover:bg-brand-900"
+            : "btn-primary touch-target w-full sm:w-auto"
+        }
         aria-label={`Start workout: ${programName}`}
         pendingLabel="Starting…"
       >
         <Icon name="play" className="h-4 w-4" />
-        Start workout
+        {label}
       </SubmitButton>
     </ActionForm>
   );
@@ -70,7 +78,7 @@ export default function ProgramsSection({
   const visible = showingArchived ? archived : active;
 
   return (
-    <section className="mb-8" aria-labelledby="programs-title">
+    <section aria-labelledby="programs-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="programs-title" className="section-title mb-0">
           {showingArchived ? "Archived programs" : "Programs"}
@@ -114,13 +122,13 @@ export default function ProgramsSection({
       )}
 
       {visible.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {visible.map(program => {
             const isArchived = Boolean(program.archivedAt);
             const count = program.exercises.length;
             return (
-              <li key={program.id} className="card">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <li key={program.id} className="card flex flex-col">
+                <div className="flex flex-col gap-3">
                   <div className="min-w-0">
                     <h3 className="font-semibold text-slate-800 dark:text-slate-100">
                       <Link

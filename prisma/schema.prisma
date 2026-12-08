@@ -46,6 +46,7 @@ model User {
   workoutPrograms    WorkoutProgram[]
   bodyWeightLogs     BodyWeightLog[]
   bodyMeasurements   BodyMeasurement[]
+  bodyProfile        BodyProfile?
   prayerLogs         PrayerLog[]
   qazaPrayers        QazaPrayer[]
   prayerDebts        PrayerDebt[]
@@ -520,11 +521,24 @@ model BodyWeightLog {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  weightKg  Float
-  date      DateTime
-  createdAt DateTime @default(now())
+  weightKg   Float
+  /// Optional body-fat percentage measured alongside the weigh-in
+  bodyFatPct Float?
+  date       DateTime
+  createdAt  DateTime @default(now())
 
   @@index([userId, date])
+}
+
+/// One per user: what body metrics are measured against.
+model BodyProfile {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  heightCm     Float?
+  goalWeightKg Float?
+  goalDate     DateTime?
+  updatedAt    DateTime  @updatedAt
 }
 
 model BodyMeasurement {

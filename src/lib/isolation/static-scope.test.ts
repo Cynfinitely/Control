@@ -25,6 +25,9 @@ const REVIEWED: Record<string, number> = {
   "src/app/dashboard/budget/actions.ts::budgetImportBatch.update": 1,
   "src/app/dashboard/budget/actions.ts::budgetTransaction.update": 2,
   "src/app/dashboard/calendar/actions.ts::calendarEvent.update": 4,
+  "src/app/dashboard/exercise/actions.ts::workout.update": 1,
+  // Set update after findFirst({ id, workoutExercise: { workout: { userId } } }).
+  "src/app/dashboard/exercise/actions.ts::exerciseSet.update": 1,
   "src/app/dashboard/food/actions.ts::defaultMeal.update": 1,
   "src/app/dashboard/food/actions.ts::mealPlanItem.update": 1,
   "src/app/dashboard/food/actions.ts::waterLog.delete": 1,
@@ -38,10 +41,11 @@ const REVIEWED: Record<string, number> = {
 
   // Child tables without their own userId; the parent is ownership-checked first.
   "src/app/dashboard/calendar/actions.ts::calendarEventException.upsert": 2,
+  "src/app/dashboard/exercise/actions.ts::exerciseSet.aggregate": 1,
   "src/app/dashboard/exercise/actions.ts::exerciseSet.count": 1,
   "src/app/dashboard/exercise/actions.ts::exerciseSet.create": 1,
   "src/app/dashboard/exercise/actions.ts::exerciseSet.delete": 1,
-  "src/app/dashboard/exercise/actions.ts::workoutExercise.count": 1,
+  "src/app/dashboard/exercise/actions.ts::workoutExercise.aggregate": 1,
   "src/app/dashboard/exercise/actions.ts::workoutExercise.create": 1,
   "src/app/dashboard/exercise/actions.ts::workoutExercise.delete": 1,
   "src/app/dashboard/exercise/programs/actions.ts::workoutProgramExercise.count": 1,

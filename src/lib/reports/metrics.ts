@@ -6,6 +6,7 @@ export type MetricFormat =
   | "percent"
   | "euro"
   | "kg"
+  | "cm"
   | "km"
   | "minutes"
   | "hours"
@@ -103,6 +104,8 @@ export function formatMetricValue(
       return formatEuro(Math.round(value));
     case "kg":
       return `${ONE_DP.format(value)} kg`;
+    case "cm":
+      return `${ONE_DP.format(value)} cm`;
     case "km":
       return `${ONE_DP.format(value)} km`;
     case "minutes":

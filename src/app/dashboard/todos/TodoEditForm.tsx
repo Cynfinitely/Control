@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { toDateInputValue } from "@/lib/date";
 import { MAX_TITLE_LENGTH, mergeCategories } from "@/lib/todo-meta";
 import type { TodoItem } from "@/lib/queries/todos";
-import PillPicker from "./PillPicker";
+import PillPicker from "@/components/PillPicker";
 import {
   PRIORITY_OPTIONS,
   SLOT_OPTIONS,
