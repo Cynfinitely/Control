@@ -246,3 +246,93 @@ export function TrendChart({
     </ResponsiveContainer>
   );
 }
+
+export type LineSeries = {
+  key: string;
+  name: string;
+  /** "line" = smooth trend line, "dots" = raw points without a line. */
+  kind: "line" | "dots";
+  /** Index into the categorical palette. */
+  color: number;
+};
+
+/**
+ * Several series over one axis, e.g. raw weigh-ins as dots under a moving
+ * average line, with an optional goal line.
+ */
+export function LinesChart({
+  rows,
+  series,
+  format,
+  target,
+  targetLabel = "Goal",
+  zeroBased = false,
+  height = HEIGHT,
+}: {
+  rows: Row[];
+  series: LineSeries[];
+  format: MetricFormat;
+  target?: number | null;
+  targetLabel?: string;
+  zeroBased?: boolean;
+  height?: number;
+}) {
+  const reduced = useReducedMotion();
+  const values = rows
+    .flatMap(r => series.map(s => r[s.key]))
+    .filter((v): v is number => typeof v === "number");
+  if (typeof target === "number") values.push(target);
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <ComposedChart data={rows}>
+        {axes(format, values, zeroBased)}
+        <Tooltip
+          cursor={{ stroke: "var(--viz-axis)", strokeWidth: 1 }}
+          content={props => (
+            <ChartTooltip
+              active={props.active}
+              payload={props.payload as readonly TooltipEntry[]}
+              label={props.label}
+              format={format}
+            />
+          )}
+        />
+        {typeof target === "number" ? (
+          <ReferenceLine
+            y={target}
+            stroke="var(--viz-target)"
+            strokeDasharray="4 4"
+            strokeWidth={1}
+            label={{
+              value: targetLabel,
+              // Above the line on the left, clear of the x-axis ticks.
+              position: "insideBottomLeft",
+              fill: "var(--viz-text)",
+              fontSize: 11,
+            }}
+          />
+        ) : null}
+        {series.map(s => (
+          <Line
+            key={s.key}
+            dataKey={s.key}
+            name={s.name}
+            type="monotone"
+            stroke={s.kind === "dots" ? "none" : seriesColor(s.color)}
+            strokeWidth={2}
+            dot={
+              s.kind === "dots"
+                ? { r: 2.5, fill: seriesColor(s.color), strokeWidth: 0 }
+                : rows.length < 3
+                  ? { r: 3, fill: seriesColor(s.color), strokeWidth: 0 }
+                  : false
+            }
+            activeDot={{ r: 4, stroke: "var(--viz-surface)", strokeWidth: 2 }}
+            connectNulls
+            isAnimationActive={!reduced}
+          />
+        ))}
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}

@@ -55,7 +55,14 @@ export default async function ExercisePage(props: {
           page={first(searchParams.page)}
         />
       )}
-      {tab === "body" && <BodyTab userId={user.id} todayValue={todayValue} />}
+      {tab === "body" && (
+        <BodyTab
+          userId={user.id}
+          todayValue={todayValue}
+          range={first(searchParams.range)}
+          site={first(searchParams.site)}
+        />
+      )}
     </div>
   );
 }

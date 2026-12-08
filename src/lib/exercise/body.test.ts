@@ -32,6 +32,11 @@ describe("trendPerWeek", () => {
   it("returns the slope in kg per week", () => {
     expect(trendPerWeek([p("2026-01-01", 80), p("2026-01-15", 79)])).toBe(-0.5);
   });
+  it("needs the minimum span", () => {
+    const pts = [p("2026-01-01", 80), p("2026-01-03", 79)];
+    expect(trendPerWeek(pts, 10)).toBeNull();
+    expect(trendPerWeek(pts)).toBe(-3.5);
+  });
   it("is null with too little data", () => {
     expect(trendPerWeek([p("2026-01-01", 80)])).toBeNull();
     expect(trendPerWeek([p("2026-01-01", 80), p("2026-01-01", 81)])).toBeNull();

@@ -33,11 +33,18 @@ export function movingAverage(
 }
 
 /**
- * Least-squares slope in kg per week. Null with fewer than two points or when
- * all points share a day.
+ * Least-squares slope in kg per week. Null with fewer than two points, or
+ * when the points span less than `minSpanDays` (a day-to-day swing is not a
+ * trend).
  */
-export function trendPerWeek(points: readonly WeightPoint[]): number | null {
+export function trendPerWeek(
+  points: readonly WeightPoint[],
+  minSpanDays = 0
+): number | null {
   if (points.length < 2) return null;
+  const times = points.map(p => p.date.getTime());
+  const span = (Math.max(...times) - Math.min(...times)) / DAY_MS;
+  if (span < minSpanDays) return null;
   const xs = points.map(p => p.date.getTime() / (7 * DAY_MS));
   const ys = points.map(p => p.weightKg);
   const n = xs.length;
