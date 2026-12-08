@@ -164,6 +164,26 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
       data: { userId, name: text("workout"), date: today },
     });
     ids.workout = workout.id;
+    const workoutExercise = await prisma.workoutExercise.create({
+      data: {
+        workoutId: workout.id,
+        name: text("lift"),
+        sets: { create: { reps: 5, weightKg: 100 } },
+      },
+      include: { sets: true },
+    });
+    ids.workoutExercise = workoutExercise.id;
+    ids.exerciseSet = workoutExercise.sets[0].id;
+    ids.weight = (
+      await prisma.bodyWeightLog.create({
+        data: { userId, weightKg: 80, date: today },
+      })
+    ).id;
+    ids.measurement = (
+      await prisma.bodyMeasurement.create({
+        data: { userId, label: "waist", valueCm: 90, date: today },
+      })
+    ).id;
     const program = await prisma.workoutProgram.create({
       data: { userId, name: text("program") },
     });
@@ -464,6 +484,7 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
     const budget = await import("@/app/dashboard/budget/actions");
     const exercise = await import("@/app/dashboard/exercise/actions");
     const programs = await import("@/app/dashboard/exercise/programs/actions");
+    const body = await import("@/app/dashboard/exercise/body-actions");
     const religious = await import("@/app/dashboard/religious/actions");
     const notifications = await import("@/app/dashboard/notifications/actions");
 
@@ -790,6 +811,64 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
       [
         "budget.toggleCategoryHidden",
         () => budget.toggleCategoryHidden(form({ id: ids.category })),
+      ],
+      [
+        "exercise.updateWorkout",
+        () =>
+          exercise.updateWorkout(
+            form({ id: ids.workout, name: "hijacked", date: day })
+          ),
+      ],
+      [
+        "exercise.addSet",
+        () =>
+          exercise.addSet(
+            form({
+              workoutExerciseId: ids.workoutExercise,
+              workoutId: ids.workout,
+              reps: "1",
+            })
+          ),
+      ],
+      [
+        "exercise.updateSet",
+        () =>
+          exercise.updateSet(
+            form({ id: ids.exerciseSet, workoutId: ids.workout, reps: "99" })
+          ),
+      ],
+      [
+        "exercise.deleteSet",
+        () =>
+          exercise.deleteSet(
+            form({ id: ids.exerciseSet, workoutId: ids.workout })
+          ),
+      ],
+      [
+        "exercise.deleteExercise",
+        () =>
+          exercise.deleteExercise(
+            form({ id: ids.workoutExercise, workoutId: ids.workout })
+          ),
+      ],
+      [
+        "body.updateWeight",
+        () =>
+          body.updateWeight(
+            form({ id: ids.weight, weightKg: "99", date: day })
+          ),
+      ],
+      ["body.deleteWeight", () => body.deleteWeight(form({ id: ids.weight }))],
+      [
+        "body.updateMeasurement",
+        () =>
+          body.updateMeasurement(
+            form({ id: ids.measurement, valueCm: "50", date: day })
+          ),
+      ],
+      [
+        "body.deleteMeasurement",
+        () => body.deleteMeasurement(form({ id: ids.measurement })),
       ],
       [
         "exercise.deleteWorkout",

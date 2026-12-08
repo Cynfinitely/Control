@@ -35,19 +35,17 @@ export default async function HistoryTab({
   // and the scroll position survives.
   const take = PAGE_SIZE * page;
 
-  const where = {
-    userId,
-    deletedAt: null,
-    ...(type !== "all" ? { activityType: type } : {}),
-  };
+  const typeFilter = type !== "all" ? { activityType: type } : {};
   const [workouts, total] = await Promise.all([
     prisma.workout.findMany({
-      where,
+      where: { userId, deletedAt: null, ...typeFilter },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       include: { _count: { select: { exercises: true } } },
       take,
     }),
-    prisma.workout.count({ where }),
+    prisma.workout.count({
+      where: { userId, deletedAt: null, ...typeFilter },
+    }),
   ]);
 
   const groups = groupByWeek(
