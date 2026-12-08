@@ -5,12 +5,18 @@ import TabNav from "@/components/TabNav";
 import OverviewTab from "./tabs/OverviewTab";
 import HistoryTab from "./tabs/HistoryTab";
 import BodyTab from "./tabs/BodyTab";
+import ProgressTab from "./tabs/ProgressTab";
 
 export const metadata = { title: "Exercise" };
 
 const TABS = [
   { id: "overview", label: "Overview", href: "/dashboard/exercise" },
   { id: "history", label: "History", href: "/dashboard/exercise?tab=history" },
+  {
+    id: "progress",
+    label: "Progress",
+    href: "/dashboard/exercise?tab=progress",
+  },
   { id: "body", label: "Body", href: "/dashboard/exercise?tab=body" },
 ] as const;
 
@@ -53,6 +59,13 @@ export default async function ExercisePage(props: {
           userId={user.id}
           type={first(searchParams.type)}
           page={first(searchParams.page)}
+        />
+      )}
+      {tab === "progress" && (
+        <ProgressTab
+          userId={user.id}
+          range={first(searchParams.range)}
+          exercise={first(searchParams.ex)}
         />
       )}
       {tab === "body" && (

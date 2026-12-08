@@ -98,13 +98,19 @@ describe("module summaries", () => {
         durationMin: 45,
         distanceM: k === "2026-11-28" ? 4000 : null,
         sets: 12,
+        volumeKg: k === "2026-11-28" ? 0 : 1000,
       })),
       [
         { date: at("2026-11-27"), weightKg: 80 },
         { date: at("2026-12-03"), weightKg: 79.2 },
       ],
-      w
+      w,
+      [at("2026-11-30"), at("2026-11-21")]
     );
+    expect(metric(r, "volume").value).toBe(3000);
+    expect(metric(r, "prs").value).toBe(1);
+    expect(metric(r, "prs").previous).toBe(1);
+    expect(r.insights.some(i => i.id === "exercise:prs")).toBe(true);
     expect(metric(r, "active-days").value).toBe(4);
     expect(r.score).toBe(100);
     expect(metric(r, "sets").value).toBe(36);

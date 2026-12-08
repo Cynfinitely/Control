@@ -10,6 +10,8 @@ type Props = {
   days: Day[];
   /** Number of modules that could have activity; sets the top of the scale. */
   max: number;
+  /** What one unit of `count` is, for the readout. Defaults to "module". */
+  unit?: string;
 };
 
 // One hue, light → dark (sequential). Level 0 is the empty track.
@@ -32,7 +34,7 @@ const parse = (key: string) => new Date(`${key}T00:00:00`);
  * Calendar heatmap: one column per week (Mon–Sun), darker = more modules
  * logged that day. Hover a day to read it out.
  */
-export default function ActivityHeatmap({ days, max }: Props) {
+export default function ActivityHeatmap({ days, max, unit = "module" }: Props) {
   const [active, setActive] = useState<Day | null>(null);
   if (!days.length) return null;
 
@@ -47,7 +49,7 @@ export default function ActivityHeatmap({ days, max }: Props) {
     ? `${formatDate(parse(active.date))}: ${
         active.count === 0
           ? "nothing logged"
-          : `${active.count} module${active.count === 1 ? "" : "s"} logged`
+          : `${active.count} ${unit}${active.count === 1 ? "" : "s"} logged`
       }`
     : `Active on ${activeDays} of ${days.length} days`;
 

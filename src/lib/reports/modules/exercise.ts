@@ -16,6 +16,7 @@ import {
   type ReportWindow,
 } from "@/lib/reports/series";
 import type { Insight, ModuleReport, ReportContext } from "@/lib/reports/types";
+import { prTimeline, sessionVolume } from "@/lib/exercise/strength";
 
 export type WorkoutRow = {
   date: Date;
@@ -23,11 +24,14 @@ export type WorkoutRow = {
   durationMin: number | null;
   distanceM: number | null;
   sets: number;
+  /** Σ reps × kg over the session's sets. */
+  volumeKg?: number;
 };
 export type WeightRow = { date: Date; weightKg: number };
 
 const HREF = "/dashboard/exercise";
 const ACTIVE_DAYS_AIM_PER_WEEK = 4;
+const PR_HISTORY_ROWS = 3000;
 
 function spanStats(rows: WorkoutRow[], days: number) {
   const active = distinctDays(rows, r => r.date);
@@ -35,6 +39,7 @@ function spanStats(rows: WorkoutRow[], days: number) {
     active,
     minutes: sum(rows, r => r.durationMin ?? 0),
     sets: sum(rows, r => (r.activityType === "gym" ? r.sets : 0)),
+    volume: Math.round(sum(rows, r => r.volumeKg ?? 0)),
     km: sum(rows, r => r.distanceM ?? 0) / 1000,
     score:
       days > 0
@@ -61,10 +66,13 @@ function weightChange(rows: WeightRow[]): number | null {
 export function summarizeExercise(
   workouts: WorkoutRow[],
   weights: WeightRow[],
-  w: ReportWindow
+  w: ReportWindow,
+  /** Dates of personal-record sets (see prTimeline). */
+  prDates: Date[] = []
 ): ModuleReport {
   const wo = splitRows(workouts, r => r.date, w);
   const we = splitRows(weights, r => r.date, w);
+  const pr = splitRows(prDates, d => d, w);
   const cur = spanStats(wo.cur, w.days);
   const prev = spanStats(wo.prev, w.prevDays);
 
@@ -126,6 +134,25 @@ export function summarizeExercise(
     polarity: "up",
     href: HREF,
   };
+  const volume: Metric = {
+    id: "volume",
+    label: "Volume lifted",
+    value: cur.volume,
+    previous: prev.volume,
+    format: "kg",
+    polarity: "up",
+    hint: "Reps × weight",
+    href: HREF,
+  };
+  const records: Metric = {
+    id: "prs",
+    label: "Personal records",
+    value: pr.cur.length,
+    previous: pr.prev.length,
+    format: "count",
+    polarity: "up",
+    href: `${HREF}?tab=progress`,
+  };
   const distance: Metric = {
     id: "distance",
     label: "Distance",
@@ -172,6 +199,20 @@ export function summarizeExercise(
           detail: `That meets your aim of ${ACTIVE_DAYS_AIM_PER_WEEK} active days a week.`,
           href: HREF,
           weight: 1.6,
+        }
+      )
+    );
+  if (pr.cur.length > 0)
+    insights.push(
+      insight(
+        "exercise",
+        "prs",
+        "win",
+        `${plural(pr.cur.length, "personal record")} set`,
+        {
+          detail: "Sets that beat your previous best on a lift.",
+          href: `${HREF}?tab=progress`,
+          weight: 1.2 + pr.cur.length / 10,
         }
       )
     );
@@ -245,7 +286,16 @@ export function summarizeExercise(
     previousScore: wo.prev.length ? prev.score : null,
     scoreBasis: `Active days against an aim of ${ACTIVE_DAYS_AIM_PER_WEEK} a week.`,
     headline: [count, activeDays, minutes, weight],
-    details: [count, activeDays, minutes, sets, distance, weight],
+    details: [
+      count,
+      activeDays,
+      minutes,
+      sets,
+      volume,
+      records,
+      distance,
+      weight,
+    ],
     charts,
     insights,
     activeDays: [...cur.active],
@@ -257,7 +307,7 @@ export async function collectExercise(
 ): Promise<ModuleReport> {
   const { userId, window: w } = ctx;
   const span = windowWhere(w);
-  const [workouts, weights] = await Promise.all([
+  const [workouts, weights, history] = await Promise.all([
     prisma.workout.findMany({
       where: { userId, deletedAt: null, date: span },
       select: {
@@ -265,20 +315,47 @@ export async function collectExercise(
         activityType: true,
         durationMin: true,
         distanceM: true,
-        exercises: { select: { _count: { select: { sets: true } } } },
+        exercises: {
+          select: {
+            sets: { select: { id: true, reps: true, weightKg: true } },
+          },
+        },
       },
     }),
     prisma.bodyWeightLog.findMany({
       where: { userId, date: span },
       select: { date: true, weightKg: true },
     }),
+    // Records need everything before the window too, to know what to beat.
+    prisma.workoutExercise.findMany({
+      where: {
+        workout: { userId, deletedAt: null, date: { lte: w.end } },
+        sets: { some: {} },
+      },
+      orderBy: { workout: { date: "desc" } },
+      select: {
+        name: true,
+        workout: { select: { id: true, date: true } },
+        sets: { select: { id: true, reps: true, weightKg: true } },
+      },
+      take: PR_HISTORY_ROWS,
+    }),
   ]);
+  const prDates = prTimeline(
+    history.map(h => ({
+      workoutId: h.workout.id,
+      date: h.workout.date,
+      name: h.name,
+      sets: h.sets,
+    }))
+  ).map(e => e.date);
   return summarizeExercise(
-    workouts.map(({ exercises, ...rest }) => ({
-      ...rest,
-      sets: exercises.reduce((s, e) => s + e._count.sets, 0),
-    })),
+    workouts.map(({ exercises, ...rest }) => {
+      const sets = exercises.flatMap(e => e.sets);
+      return { ...rest, sets: sets.length, volumeKg: sessionVolume(sets) };
+    }),
     weights,
-    w
+    w,
+    prDates
   );
 }

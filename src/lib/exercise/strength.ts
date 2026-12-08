@@ -222,3 +222,48 @@ export function formatKg(kg: number): string {
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
+
+export type PrEvent = {
+  workoutId: string;
+  date: Date;
+  name: string;
+  set: StrengthSet;
+  kinds: PrKind[];
+};
+
+/**
+ * Every record set across all exercises, newest first. Each session is
+ * compared with all earlier sessions of the same (normalized) exercise.
+ */
+export function prTimeline(rows: readonly HistoryRow[]): PrEvent[] {
+  const sorted = [...rows].sort((a, b) => a.date.getTime() - b.date.getTime());
+  const history = new Map<string, StrengthSet[]>();
+  const events: PrEvent[] = [];
+  // Group one workout's entries of an exercise into a single session first.
+  const sessions = new Map<string, HistoryRow & { key: string }>();
+  for (const r of sorted) {
+    const key = normalizeExerciseName(r.name);
+    if (!key) continue;
+    const id = `${r.workoutId}:${key}`;
+    const s = sessions.get(id);
+    if (s) s.sets = [...s.sets, ...r.sets];
+    else sessions.set(id, { ...r, key, sets: [...r.sets] });
+  }
+  for (const s of sessions.values()) {
+    const past = history.get(s.key) ?? [];
+    for (const pr of detectPRs(past, s.sets)) {
+      const set = s.sets.find(x => x.id === pr.setId);
+      if (set) {
+        events.push({
+          workoutId: s.workoutId,
+          date: s.date,
+          name: cleanExerciseName(s.name),
+          set,
+          kinds: pr.kinds,
+        });
+      }
+    }
+    history.set(s.key, [...past, ...s.sets]);
+  }
+  return events.reverse();
+}

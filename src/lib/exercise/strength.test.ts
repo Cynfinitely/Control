@@ -6,6 +6,7 @@ import {
   exerciseHistory,
   formatSetsSummary,
   normalizeExerciseName,
+  prTimeline,
   sessionVolume,
 } from "./strength";
 
@@ -126,5 +127,32 @@ describe("formatSetsSummary", () => {
   it("handles bodyweight and empty sessions", () => {
     expect(formatSetsSummary([set("a", 10, null)])).toBe("1 × 10");
     expect(formatSetsSummary([])).toBeNull();
+  });
+});
+
+describe("prTimeline", () => {
+  it("lists record sets newest first, per exercise", () => {
+    const events = prTimeline([
+      {
+        workoutId: "w1",
+        date: new Date("2026-01-01"),
+        name: "Squat",
+        sets: [set("a", 5, 100)],
+      },
+      {
+        workoutId: "w2",
+        date: new Date("2026-01-08"),
+        name: "squat",
+        sets: [set("b", 5, 110), set("c", 5, 105)],
+      },
+      {
+        workoutId: "w3",
+        date: new Date("2026-01-15"),
+        name: "Squat",
+        sets: [set("d", 5, 105)],
+      },
+    ]);
+    expect(events.map(e => e.set.id)).toEqual(["b"]);
+    expect(events[0].kinds).toEqual(["e1rm", "weight"]);
   });
 });
