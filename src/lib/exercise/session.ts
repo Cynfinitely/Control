@@ -8,6 +8,19 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+/** Icon name (components/Icon) per activity type. */
+export const ACTIVITY_ICONS: Record<string, string> = {
+  gym: "dumbbell",
+  run: "activity",
+  walk: "footprints",
+  swim: "waves",
+  other: "sparkles",
+};
+
+export function activityIcon(activityType: string): string {
+  return ACTIVITY_ICONS[activityType] ?? "dumbbell";
+}
+
 export function activityLabel(activityType: string): string {
   return ACTIVITY_LABELS[activityType] ?? activityType;
 }

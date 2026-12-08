@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import clsx from "clsx";
 import { prisma } from "@/lib/db";
 import { requireModule } from "@/lib/session";
-import { formatDate } from "@/lib/date";
+import { formatDate, toDateInputValue } from "@/lib/date";
 import {
   activityLabel,
   formatDistance,
@@ -12,19 +11,29 @@ import {
   nextSetPrefill,
   setProgress,
 } from "@/lib/exercise/session";
+import {
+  detectPRs,
+  formatKg,
+  formatSetsSummary,
+  normalizeExerciseName,
+  sessionVolume,
+  type PrKind,
+  type StrengthSet,
+} from "@/lib/exercise/strength";
+import { rankExerciseNames } from "@/lib/exercise/suggest";
 import PageHeader from "@/components/PageHeader";
 import Breadcrumb from "@/components/Breadcrumb";
-import ActionForm from "@/components/ActionForm";
 import EmptyState from "@/components/EmptyState";
-import FormField from "@/components/FormField";
-import Icon from "@/components/Icon";
 import StatCard from "@/components/StatCard";
-import SubmitButton from "@/components/SubmitButton";
-import SubmitIconButton from "@/components/SubmitIconButton";
-import { addExercise, deleteExercise, addSet, deleteSet } from "../actions";
 import DeleteWorkoutButton from "./DeleteWorkoutButton";
+import EditWorkoutButton from "./EditWorkoutButton";
+import ExerciseCard, { type ExerciseCardData } from "./ExerciseCard";
+import ExercisePicker from "../ExercisePicker";
 
 export const metadata = { title: "Workout" };
+
+/** How many earlier exercise entries to scan for "last time" and PRs. */
+const HISTORY_LIMIT = 600;
 
 export default async function WorkoutDetail(props: {
   params: Promise<{ id: string }>;
@@ -36,8 +45,8 @@ export default async function WorkoutDetail(props: {
     include: {
       program: { select: { id: true, name: true } },
       exercises: {
-        orderBy: { order: "asc" },
-        include: { sets: { orderBy: { order: "asc" } } },
+        orderBy: [{ order: "asc" }, { id: "asc" }],
+        include: { sets: { orderBy: [{ order: "asc" }, { id: "asc" }] } },
       },
     },
   });
@@ -50,49 +59,65 @@ export default async function WorkoutDetail(props: {
       ? formatPace(workout.distanceM, workout.durationMin)
       : null;
 
-  return (
-    <div>
-      <PageHeader
-        help="exercise:workout"
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { label: "Exercise", href: "/dashboard/exercise" },
-              { label: workout.name },
-            ]}
-          />
-        }
-        title={workout.name}
-        description={
-          <>
-            {activityLabel(workout.activityType)} · {formatDate(workout.date)}
-            {workout.program && (
-              <>
-                {" · From "}
-                <Link
-                  href={`/dashboard/exercise/programs/${workout.program.id}`}
-                  className="link"
-                >
-                  {workout.program.name}
-                </Link>
-              </>
-            )}
-          </>
-        }
-        action={
+  const editable = {
+    id: workout.id,
+    name: workout.name,
+    activityType: workout.activityType,
+    walkKind: workout.walkKind,
+    dateValue: toDateInputValue(workout.date),
+    durationMin: workout.durationMin,
+    distanceM: workout.distanceM,
+    notes: workout.notes,
+  };
+
+  const header = (
+    <PageHeader
+      help="exercise:workout"
+      breadcrumb={
+        <Breadcrumb
+          items={[
+            { label: "Exercise", href: "/dashboard/exercise" },
+            { label: workout.name },
+          ]}
+        />
+      }
+      title={workout.name}
+      description={
+        <>
+          {activityLabel(workout.activityType)} · {formatDate(workout.date)}
+          {workout.program && (
+            <>
+              {" · From "}
+              <Link
+                href={`/dashboard/exercise/programs/${workout.program.id}`}
+                className="link"
+              >
+                {workout.program.name}
+              </Link>
+            </>
+          )}
+        </>
+      }
+      action={
+        <div className="flex gap-2">
+          <EditWorkoutButton workout={editable} />
           <DeleteWorkoutButton
             id={workout.id}
             name={workout.name}
             isGym={isGym}
           />
-        }
-      />
+        </div>
+      }
+    />
+  );
 
-      {workout.notes && (
-        <p className="mb-6 text-sm text-muted">{workout.notes}</p>
-      )}
-
-      {!isGym && (
+  if (!isGym) {
+    return (
+      <div>
+        {header}
+        {workout.notes && (
+          <p className="mb-6 text-sm text-muted">{workout.notes}</p>
+        )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatCard
             label="Distance"
@@ -115,246 +140,161 @@ export default async function WorkoutDetail(props: {
             />
           ) : null}
         </div>
+      </div>
+    );
+  }
+
+  // Earlier sessions (strictly before this one) feed "last time" and PRs.
+  const [prior, nameUses, programNames] = await Promise.all([
+    prisma.workoutExercise.findMany({
+      where: {
+        workout: {
+          userId: user.id,
+          deletedAt: null,
+          id: { not: workout.id },
+          OR: [
+            { date: { lt: workout.date } },
+            { date: workout.date, createdAt: { lt: workout.createdAt } },
+          ],
+        },
+        sets: { some: {} },
+      },
+      orderBy: [
+        { workout: { date: "desc" } },
+        { workout: { createdAt: "desc" } },
+      ],
+      select: {
+        name: true,
+        workout: { select: { id: true, date: true } },
+        sets: {
+          orderBy: { order: "asc" },
+          select: { id: true, reps: true, weightKg: true },
+        },
+      },
+      take: HISTORY_LIMIT,
+    }),
+    prisma.workoutExercise.findMany({
+      where: { workout: { userId: user.id, deletedAt: null } },
+      orderBy: { workout: { date: "desc" } },
+      select: { name: true, workout: { select: { date: true } } },
+      take: 400,
+    }),
+    prisma.workoutProgramExercise.findMany({
+      where: { program: { userId: user.id, archivedAt: null } },
+      select: { name: true },
+    }),
+  ]);
+
+  const priorByName = new Map<
+    string,
+    { sets: StrengthSet[]; last: (typeof prior)[number] | null }
+  >();
+  for (const p of prior) {
+    const key = normalizeExerciseName(p.name);
+    const entry = priorByName.get(key) ?? { sets: [], last: null };
+    entry.sets.push(...p.sets);
+    // Rows are newest first, so the first one seen is the latest session.
+    entry.last ??= p;
+    priorByName.set(key, entry);
+  }
+
+  let prCount = 0;
+  const cards: ExerciseCardData[] = workout.exercises.map(ex => {
+    const history = priorByName.get(normalizeExerciseName(ex.name));
+    const prs: Record<string, PrKind[]> = {};
+    for (const pr of detectPRs(history?.sets ?? [], ex.sets)) {
+      prs[pr.setId] = pr.kinds;
+      prCount++;
+    }
+    const lastSummary = history?.last
+      ? formatSetsSummary(history.last.sets)
+      : null;
+    return {
+      id: ex.id,
+      name: ex.name,
+      plan: formatPlan(ex.plannedSets, ex.plannedReps),
+      progress: setProgress(ex.sets.length, ex.plannedSets),
+      sets: ex.sets.map(s => ({
+        id: s.id,
+        reps: s.reps,
+        weightKg: s.weightKg,
+        durationSec: s.durationSec,
+      })),
+      prefill: nextSetPrefill(ex.sets, ex.plannedReps),
+      lastTime:
+        history?.last && lastSummary
+          ? {
+              summary: lastSummary,
+              date: formatDate(history.last.workout.date),
+            }
+          : null,
+      prs,
+    };
+  });
+
+  const allSets = workout.exercises.flatMap(ex => ex.sets);
+  const volume = sessionVolume(allSets);
+  const suggestions = rankExerciseNames(
+    [
+      ...nameUses.map(u => ({ name: u.name, date: u.workout.date })),
+      // Program exercises rank like an old use, after recent history.
+      ...programNames.map(p => ({ name: p.name, date: new Date(0) })),
+    ],
+    new Date()
+  );
+
+  return (
+    <div>
+      {header}
+      {workout.notes && (
+        <p className="mb-6 text-sm text-muted">{workout.notes}</p>
       )}
 
-      {isGym && (
-        <>
-          {workout.exercises.length === 0 && (
-            <EmptyState
-              icon="dumbbell"
-              title="No exercises yet"
-              description="Add your first exercise below, then log each set as you go."
-            />
-          )}
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard
+          size="sm"
+          label="Exercises"
+          value={workout.exercises.length}
+        />
+        <StatCard size="sm" label="Sets" value={allSets.length} />
+        <StatCard
+          size="sm"
+          label="Volume"
+          value={volume > 0 ? formatKg(volume) : "—"}
+          hint="Reps × weight"
+        />
+        <StatCard
+          size="sm"
+          label="Records"
+          icon="trophy"
+          value={prCount}
+          tone={prCount > 0 ? "good" : "default"}
+          status={prCount > 0 ? "New PR" : undefined}
+        />
+      </div>
 
-          <div className="space-y-4">
-            {workout.exercises.map(ex => {
-              const plan = formatPlan(ex.plannedSets, ex.plannedReps);
-              const progress = setProgress(ex.sets.length, ex.plannedSets);
-              const prefill = nextSetPrefill(ex.sets, ex.plannedReps);
-              return (
-                <section
-                  key={ex.id}
-                  className="card"
-                  aria-labelledby={`ex-title-${ex.id}`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2
-                        id={`ex-title-${ex.id}`}
-                        className="break-words font-semibold text-slate-800 dark:text-slate-100"
-                      >
-                        {ex.name}
-                      </h2>
-                      {(plan || progress) && (
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-                          {plan && <span>Planned {plan}</span>}
-                          {progress && (
-                            <span
-                              className={
-                                progress.complete
-                                  ? "badge-success"
-                                  : "badge-muted"
-                              }
-                            >
-                              {progress.complete && (
-                                <Icon name="check" className="h-3.5 w-3.5" />
-                              )}
-                              {progress.label}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <ActionForm
-                      action={deleteExercise}
-                      confirm={{
-                        title: `Remove “${ex.name}”?`,
-                        message:
-                          ex.sets.length > 0
-                            ? `Its ${ex.sets.length === 1 ? "set" : `${ex.sets.length} sets`} will be deleted too.`
-                            : "This can't be undone.",
-                        confirmLabel: "Remove",
-                      }}
-                    >
-                      <input type="hidden" name="id" value={ex.id} />
-                      <input
-                        type="hidden"
-                        name="workoutId"
-                        value={workout.id}
-                      />
-                      <SubmitIconButton
-                        className="btn-icon-danger"
-                        aria-label={`Remove ${ex.name}`}
-                        icon={<Icon name="trash" className="h-4 w-4" />}
-                      />
-                    </ActionForm>
-                  </div>
-
-                  {ex.sets.length > 0 && (
-                    <div className="table-wrap mt-3">
-                      <table className="w-full min-w-[20rem] text-sm">
-                        <caption className="sr-only">
-                          Sets for {ex.name}
-                        </caption>
-                        <thead>
-                          <tr className="text-left text-xs text-muted">
-                            <th scope="col" className="pb-1 font-medium">
-                              Set
-                            </th>
-                            <th scope="col" className="pb-1 font-medium">
-                              Reps
-                            </th>
-                            <th scope="col" className="pb-1 font-medium">
-                              Weight (kg)
-                            </th>
-                            <th scope="col" className="pb-1 font-medium">
-                              Time (s)
-                            </th>
-                            <th scope="col" className="pb-1">
-                              <span className="sr-only">Actions</span>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {ex.sets.map((s, i) => (
-                            <tr
-                              key={s.id}
-                              className="border-t border-slate-100 dark:border-slate-700"
-                            >
-                              <td className="py-0.5 text-muted">{i + 1}</td>
-                              <td className="py-0.5 tabular-nums">
-                                {s.reps ?? "—"}
-                              </td>
-                              <td className="py-0.5 tabular-nums">
-                                {s.weightKg ?? "—"}
-                              </td>
-                              <td className="py-0.5 tabular-nums">
-                                {s.durationSec ?? "—"}
-                              </td>
-                              <td className="py-0.5 text-right">
-                                <ActionForm
-                                  action={deleteSet}
-                                  className="inline-block"
-                                  confirm={{
-                                    title: `Delete set ${i + 1} of ${ex.name}?`,
-                                  }}
-                                >
-                                  <input type="hidden" name="id" value={s.id} />
-                                  <input
-                                    type="hidden"
-                                    name="workoutId"
-                                    value={workout.id}
-                                  />
-                                  <SubmitIconButton
-                                    className="btn-icon-danger"
-                                    aria-label={`Delete set ${i + 1} of ${ex.name}`}
-                                    icon={
-                                      <Icon name="trash" className="h-4 w-4" />
-                                    }
-                                  />
-                                </ActionForm>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  <ActionForm
-                    key={ex.sets.length}
-                    action={addSet}
-                    className={clsx(
-                      "mt-3 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end",
-                      ex.sets.length > 0 &&
-                        "border-t border-slate-100 pt-3 dark:border-slate-700"
-                    )}
-                  >
-                    <input
-                      type="hidden"
-                      name="workoutExerciseId"
-                      value={ex.id}
-                    />
-                    <input type="hidden" name="workoutId" value={workout.id} />
-                    <FormField label="Reps">
-                      {(_id, aria) => (
-                        <input
-                          {...aria}
-                          name="reps"
-                          type="number"
-                          min={0}
-                          inputMode="numeric"
-                          className="input sm:w-20"
-                          defaultValue={prefill.reps}
-                        />
-                      )}
-                    </FormField>
-                    <FormField label="Weight (kg)">
-                      {(_id, aria) => (
-                        <input
-                          {...aria}
-                          name="weightKg"
-                          type="text"
-                          inputMode="decimal"
-                          pattern="[0-9]*[.,]?[0-9]*"
-                          className="input sm:w-24"
-                          defaultValue={prefill.weightKg}
-                        />
-                      )}
-                    </FormField>
-                    <FormField label="Time (s)">
-                      {(_id, aria) => (
-                        <input
-                          {...aria}
-                          name="durationSec"
-                          type="number"
-                          min={0}
-                          inputMode="numeric"
-                          className="input sm:w-24"
-                          defaultValue={prefill.durationSec}
-                        />
-                      )}
-                    </FormField>
-                    <SubmitButton
-                      className="btn-ghost touch-target col-span-3 sm:col-span-1"
-                      aria-label={`Add set ${ex.sets.length + 1} to ${ex.name}`}
-                    >
-                      <Icon name="plus" className="h-4 w-4" />
-                      Add set {ex.sets.length + 1}
-                    </SubmitButton>
-                  </ActionForm>
-                </section>
-              );
-            })}
-          </div>
-
-          <div className="card mt-4">
-            <ActionForm
-              action={addExercise}
-              successMessage="Exercise added"
-              resetOnSuccess
-              className="flex flex-col gap-2 sm:flex-row sm:items-end"
-            >
-              <input type="hidden" name="workoutId" value={workout.id} />
-              <FormField label="Add exercise" className="min-w-0 flex-1">
-                {(_id, aria) => (
-                  <input
-                    {...aria}
-                    name="name"
-                    className="input"
-                    placeholder="e.g. Bench press"
-                    required
-                  />
-                )}
-              </FormField>
-              <SubmitButton className="btn-primary touch-target">
-                Add
-              </SubmitButton>
-            </ActionForm>
-          </div>
-        </>
+      {cards.length === 0 && (
+        <EmptyState
+          icon="dumbbell"
+          title="No exercises yet"
+          description="Pick an exercise below, then log each set as you go."
+        />
       )}
+
+      <div className="space-y-4">
+        {cards.map(ex => (
+          <ExerciseCard key={ex.id} ex={ex} workoutId={workout.id} />
+        ))}
+      </div>
+
+      <div className="card mt-4">
+        <ExercisePicker
+          key={workout.exercises.length}
+          workoutId={workout.id}
+          suggestions={suggestions}
+          existing={workout.exercises.map(ex => ex.name)}
+        />
+      </div>
     </div>
   );
 }

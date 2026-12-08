@@ -174,6 +174,64 @@ export async function createCardioWorkout(
   );
 }
 
+/** Edit a logged workout's details. Moving its date moves its goal credit. */
+export async function updateWorkout(formData: FormData): Promise<ActionResult> {
+  const userId = await getUserId();
+  const id = str(formData.get("id"));
+  const existing = await prisma.workout.findFirst({
+    where: { id, userId, deletedAt: null },
+    select: { id: true, date: true, activityType: true },
+  });
+  if (!existing) return failure("Workout not found.");
+
+  const name = str(formData.get("name"));
+  if (!name) return failure("Give the workout a name.");
+  if (name.length > 100) return failure("Keep the name under 100 characters.");
+  const date = parseDate(formData.get("date"));
+
+  const rawDuration = str(formData.get("durationMin"));
+  const durationMin = rawDuration ? num(rawDuration, NaN) : null;
+  if (
+    durationMin !== null &&
+    (isNaN(durationMin) || durationMin < 0 || durationMin > MAX_DURATION_MIN)
+  ) {
+    return failure("Duration must be between 0 and 24 hours.");
+  }
+
+  // Runs and walks are entered in km, swims in metres.
+  const inKm =
+    existing.activityType === "run" || existing.activityType === "walk";
+  const rawDistance = str(formData.get(inKm ? "distanceKm" : "distanceM"));
+  let distanceM: number | null = null;
+  if (rawDistance && existing.activityType !== "gym") {
+    const value = num(rawDistance, NaN);
+    if (isNaN(value) || value < 0) return failure("Enter a valid distance.");
+    distanceM =
+      value > 0 ? Math.round((inKm ? value * 1000 : value) * 10) / 10 : null;
+  }
+
+  const walkKindRaw = str(formData.get("walkKind"));
+  await prisma.workout.update({
+    where: { id },
+    data: {
+      name,
+      date,
+      durationMin: durationMin === null ? null : Math.round(durationMin),
+      ...(existing.activityType !== "gym" ? { distanceM } : {}),
+      ...(existing.activityType === "walk"
+        ? { walkKind: walkKindRaw === "indoor" ? "indoor" : "outdoor" }
+        : {}),
+      notes: optStr(formData.get("notes")),
+    },
+  });
+  if (toDateInputValue(existing.date) !== toDateInputValue(date)) {
+    await decrementLinkedGoals(userId, "workout", existing.date);
+    await incrementLinkedGoals(userId, "workout", date);
+  }
+  invalidateExercise(userId, id);
+  return success("Workout updated");
+}
+
 export async function deleteWorkout(formData: FormData): Promise<ActionResult> {
   const userId = await getUserId();
   const id = str(formData.get("id"));
@@ -299,6 +357,22 @@ function parseSetValues(formData: FormData): SetValues | { error: string } {
     weightKg: weightKg === null ? null : Math.round(weightKg * 100) / 100,
     durationSec: durationSec === null ? null : Math.round(durationSec),
   };
+}
+
+export async function updateSet(formData: FormData): Promise<ActionResult> {
+  const userId = await getUserId();
+  const id = str(formData.get("id"));
+  const workoutId = str(formData.get("workoutId"));
+  const set = await prisma.exerciseSet.findFirst({
+    where: { id, workoutExercise: { workout: { userId, deletedAt: null } } },
+    select: { id: true },
+  });
+  if (!set) return failure("Set not found.");
+  const values = parseSetValues(formData);
+  if ("error" in values) return failure(values.error);
+  await prisma.exerciseSet.update({ where: { id }, data: values });
+  invalidateExercise(userId, workoutId);
+  return success("Set updated");
 }
 
 export async function deleteSet(formData: FormData): Promise<ActionResult> {
