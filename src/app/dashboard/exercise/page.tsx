@@ -44,7 +44,7 @@ export default async function ExercisePage() {
     }),
     prisma.bodyWeightLog.findMany({
       where: { userId: user.id },
-      orderBy: { date: "desc" },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: 10,
     }),
     prisma.bodyMeasurement.findMany({
