@@ -2,11 +2,18 @@ import { prisma } from "@/lib/db";
 import { cacheTag, cachedQuery } from "@/lib/cache";
 import { coerceDate } from "@/lib/date";
 import {
-  isOverdue,
   parseTopics,
+  previousRange,
   type InsightContact,
   type InsightInteraction,
 } from "@/lib/networking";
+import {
+  STATUS_ORDER,
+  contactStatus,
+  needsAttention,
+  type ContactStatus,
+} from "@/lib/networking-rhythm";
+import { conversationStarter } from "@/lib/networking-person";
 
 export type ComposerContact = {
   id: string;
@@ -31,14 +38,25 @@ export type PersonRow = {
   org: string | null;
   role: string | null;
   tags: string | null;
+  notes: string | null;
+  howWeMet: string | null;
+  phone: string | null;
+  email: string | null;
+  birthday: Date | null;
+  pinned: boolean;
+  snoozedUntil: Date | null;
   touchCadenceDays: number | null;
   lastTouch: Date | null;
   lastTouchType: string | null;
   lastCall: Date | null;
+  /** Latest note or topics, as a conversation starter. */
+  lastNote: string | null;
+  touchCount: number;
+  status: ContactStatus;
   overdue: boolean;
 };
 
-function networkingTags(userId: string) {
+export function networkingTags(userId: string) {
   return [cacheTag("networking", userId), cacheTag("dashboard", userId)];
 }
 
@@ -144,8 +162,9 @@ export async function getPeopleRows(
           interactions: {
             orderBy: { date: "desc" },
             take: 10,
-            select: { date: true, type: true },
+            select: { date: true, type: true, summary: true, topics: true },
           },
+          _count: { select: { interactions: true } },
         },
       })
   );
@@ -154,6 +173,12 @@ export async function getPeopleRows(
     const last = c.interactions[0];
     const lastCall = c.interactions.find(i => i.type === "call");
     const lastTouch = last ? coerceDate(last.date) : null;
+    const snoozedUntil = c.snoozedUntil ? coerceDate(c.snoozedUntil) : null;
+    const withWords = c.interactions.find(i => i.summary || i.topics);
+    const status = contactStatus(
+      { lastTouch, touchCadenceDays: c.touchCadenceDays, snoozedUntil },
+      now
+    );
     return {
       id: c.id,
       name: c.name,
@@ -161,19 +186,33 @@ export async function getPeopleRows(
       org: c.org,
       role: c.role,
       tags: c.tags,
+      notes: c.notes,
+      howWeMet: c.howWeMet,
+      phone: c.phone,
+      email: c.email,
+      birthday: c.birthday ? coerceDate(c.birthday) : null,
+      pinned: c.pinned,
+      snoozedUntil,
       touchCadenceDays: c.touchCadenceDays,
       lastTouch,
       lastTouchType: last?.type ?? null,
       lastCall: lastCall ? coerceDate(lastCall.date) : null,
-      overdue: isOverdue(lastTouch, c.touchCadenceDays, now),
+      lastNote: withWords
+        ? conversationStarter(withWords.summary, withWords.topics)
+        : null,
+      touchCount: c._count.interactions,
+      status,
+      overdue: needsAttention(status),
     };
   });
 
+  const rank = (s: ContactStatus) => STATUS_ORDER.indexOf(s);
   people.sort((a, b) => {
-    if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+    if (a.status !== b.status) return rank(a.status) - rank(b.status);
     if (a.lastTouch && b.lastTouch) {
-      const delta = b.lastTouch.getTime() - a.lastTouch.getTime();
-      if (delta !== 0) return delta;
+      // Within "drifting", the longest silence first; elsewhere most recent.
+      const delta = a.lastTouch.getTime() - b.lastTouch.getTime();
+      if (delta !== 0) return a.status === "drifting" ? delta : -delta;
     } else if (a.lastTouch || b.lastTouch) {
       return a.lastTouch ? 1 : -1;
     }
@@ -193,10 +232,12 @@ export async function getOverduePeople(
   return take ? overdue.slice(0, take) : overdue;
 }
 
+/** Contacts plus interactions for `range` and the period before it. */
 export async function getInsightsSource(
   userId: string,
   range: { from: Date; to: Date }
 ): Promise<{ contacts: InsightContact[]; interactions: InsightInteraction[] }> {
+  const from = previousRange(range).from;
   const [contactRows, interactionRows] = await Promise.all([
     cachedQuery(
       ["networking-insight-contacts", userId],
@@ -209,6 +250,7 @@ export async function getInsightsSource(
             name: true,
             relationship: true,
             touchCadenceDays: true,
+            snoozedUntil: true,
             interactions: {
               orderBy: { date: "desc" },
               take: 1,
@@ -221,7 +263,7 @@ export async function getInsightsSource(
       [
         "networking-insight-interactions",
         userId,
-        range.from.toISOString(),
+        from.toISOString(),
         range.to.toISOString(),
       ],
       networkingTags(userId),
@@ -229,7 +271,7 @@ export async function getInsightsSource(
         prisma.interaction.findMany({
           where: {
             userId,
-            date: { gte: range.from, lte: range.to },
+            date: { gte: from, lte: range.to },
             contact: { deletedAt: null },
           },
           select: {
@@ -250,6 +292,7 @@ export async function getInsightsSource(
       name: c.name,
       relationship: c.relationship,
       touchCadenceDays: c.touchCadenceDays,
+      snoozedUntil: c.snoozedUntil ? coerceDate(c.snoozedUntil) : null,
       lastTouch: c.interactions[0] ? coerceDate(c.interactions[0].date) : null,
     })),
     interactions: interactionRows.map(it => ({

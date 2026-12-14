@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processDueReminders } from "@/lib/calendar/process-reminders";
+import { processNetworkingReminders } from "@/lib/networking-process-reminders";
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -16,5 +17,6 @@ export async function GET(req: NextRequest) {
   }
 
   const result = await processDueReminders();
-  return NextResponse.json({ ok: true, ...result });
+  const networking = await processNetworkingReminders();
+  return NextResponse.json({ ok: true, ...result, networking });
 }

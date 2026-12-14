@@ -66,7 +66,7 @@ export default function ActivityHeatmap({ days, max, unit = "module" }: Props) {
               d ? (
                 <span
                   key={d.date}
-                  title={`${formatDate(parse(d.date))}: ${d.count} module${d.count === 1 ? "" : "s"} logged`}
+                  title={`${formatDate(parse(d.date))}: ${d.count} ${unit}${d.count === 1 ? "" : "s"} logged`}
                   className={clsx(
                     "h-3.5 w-3.5 rounded-[3px] outline-offset-1",
                     LEVELS[level(d.count, max)]

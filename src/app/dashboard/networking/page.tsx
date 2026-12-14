@@ -1,31 +1,23 @@
 import { requireModule } from "@/lib/session";
 import { formatRange } from "@/lib/date";
-import { RELATIONSHIP_LABELS } from "@/lib/contacts";
 import {
   buildNetworkingInsights,
   rangeForNetworkingPeriod,
   type NetworkingPeriod,
 } from "@/lib/networking";
 import PageHeader from "@/components/PageHeader";
-import EmptyState from "@/components/EmptyState";
-import TabNav from "@/components/TabNav";
 import SegmentedControl from "@/components/SegmentedControl";
-import CollapsibleSection from "@/components/CollapsibleSection";
-import FocusTarget from "@/components/FocusTarget";
 import {
   getComposerContacts,
-  getSuggestedTopics,
-  getRecentActivity,
-  getPeopleRows,
   getInsightsSource,
+  getSuggestedTopics,
 } from "@/lib/queries/networking";
+import { getTodayData } from "@/lib/queries/networking-today";
 import NetworkingTabs, { parseNetworkingTab } from "./NetworkingTabs";
-import LogComposer from "./LogComposer";
-import ActivityFeed from "./ActivityFeed";
-import PeopleList from "./PeopleList";
 import InsightsPanel from "./InsightsPanel";
-import AddPersonForm from "./AddPersonForm";
-import { logTouchForm } from "./actions";
+import TodayTab from "./tabs/TodayTab";
+import PeopleDirectory from "./people/PeopleDirectory";
+import QuickLogProvider, { AddPersonButton, LogButton } from "./ui/QuickLog";
 
 export const metadata = { title: "Networking" };
 
@@ -40,137 +32,61 @@ export default async function NetworkingPage(props: {
     relationship?: string;
     period?: string;
     person?: string;
+    all?: string;
   }>;
 }) {
   const searchParams = await props.searchParams;
   const user = await requireModule("networking");
   const tab = parseNetworkingTab(searchParams.tab);
-  const relationshipFilter = searchParams.relationship?.trim();
-  const period = parsePeriod(searchParams.period);
+  const now = new Date();
+
+  const [contacts, suggestedTopics, today] = await Promise.all([
+    getComposerContacts(user.id),
+    getSuggestedTopics(user.id),
+    getTodayData(user.id, now),
+  ]);
+  const todayCount =
+    today.queue.counts.followUpsDue + today.queue.counts.drifting;
 
   return (
-    <div>
+    <QuickLogProvider
+      contacts={contacts}
+      suggestedTopics={suggestedTopics}
+      initialPersonId={searchParams.person}
+    >
       <PageHeader
         help={`networking:${tab}`}
         title="Networking"
-        description="Log a call in a few taps. Add topics when you want the detail."
+        description="Stay close to the people who matter: who to reach out to, what you talked about, what you promised."
+        action={
+          <>
+            <AddPersonButton />
+            <LogButton label="Log a chat" variant="primary" />
+          </>
+        }
       >
-        <NetworkingTabs active={tab} />
+        <NetworkingTabs
+          active={tab}
+          todayCount={todayCount}
+          peopleCount={today.people.length}
+        />
       </PageHeader>
+
       {tab === "people" ? (
-        <PeopleTab userId={user.id} relationshipFilter={relationshipFilter} />
+        <PeopleDirectory
+          people={today.people}
+          nowIso={now.toISOString()}
+          initialRelationship={searchParams.relationship}
+        />
       ) : tab === "insights" ? (
-        <InsightsTab userId={user.id} period={period} />
-      ) : (
-        <LogTab userId={user.id} personId={searchParams.person} />
-      )}
-    </div>
-  );
-}
-
-async function LogTab({
-  userId,
-  personId,
-}: {
-  userId: string;
-  personId?: string;
-}) {
-  const [contacts, suggestedTopics, activity] = await Promise.all([
-    getComposerContacts(userId),
-    getSuggestedTopics(userId),
-    getRecentActivity(userId),
-  ]);
-
-  return (
-    <>
-      <FocusTarget value="log">
-        <LogComposer
-          contacts={contacts}
-          suggestedTopics={suggestedTopics}
-          action={logTouchForm}
-          initialContactId={personId}
-        />
-      </FocusTarget>
-      {activity.length === 0 ? (
-        <EmptyState
-          icon="users"
-          title="No logs yet"
-          description="Pick someone, set the date to yesterday if needed, and tap Log."
+        <InsightsTab
+          userId={user.id}
+          period={parsePeriod(searchParams.period)}
         />
       ) : (
-        <div className="card">
-          <h2 className="section-title mb-3">Recent</h2>
-          <ActivityFeed items={activity} />
-        </div>
+        <TodayTab data={today} now={now} showAll={searchParams.all === "1"} />
       )}
-    </>
-  );
-}
-
-async function PeopleTab({
-  userId,
-  relationshipFilter,
-}: {
-  userId: string;
-  relationshipFilter?: string;
-}) {
-  const people = await getPeopleRows(userId);
-  const usedRelationships = [
-    ...new Set(people.map(p => p.relationship).filter(Boolean) as string[]),
-  ].sort();
-  const filtered = relationshipFilter
-    ? people.filter(
-        p =>
-          (p.relationship ?? "other").toLowerCase() ===
-          relationshipFilter.toLowerCase()
-      )
-    : people;
-
-  function href(rel: string | null) {
-    const params = new URLSearchParams({ tab: "people" });
-    if (rel) params.set("relationship", rel);
-    return `/dashboard/networking?${params.toString()}`;
-  }
-
-  return (
-    <>
-      <FocusTarget value="add">
-        <CollapsibleSection title="Add person" variant="card" className="mb-4">
-          <AddPersonForm />
-        </CollapsibleSection>
-      </FocusTarget>
-
-      {usedRelationships.length > 0 && (
-        <TabNav
-          aria-label="Filter people by relationship"
-          variant="pills"
-          className="mb-4"
-          active={
-            relationshipFilter ? relationshipFilter.toLowerCase() : "__all"
-          }
-          items={[
-            { id: "__all", href: href(null), label: "All people" },
-            ...usedRelationships.map(rel => ({
-              id: rel.toLowerCase(),
-              href: href(rel),
-              label: RELATIONSHIP_LABELS[rel] ?? rel,
-            })),
-          ]}
-        />
-      )}
-
-      {people.length === 0 ? (
-        <EmptyState
-          icon="users"
-          title="No people yet"
-          description="Add someone here, or type a new name when you log a call."
-          actionLabel="Add a person"
-          actionHref="/dashboard/networking?tab=people&focus=add"
-        />
-      ) : (
-        <PeopleList people={filtered} />
-      )}
-    </>
+    </QuickLogProvider>
   );
 }
 
@@ -187,7 +103,7 @@ async function InsightsTab({
   const insights = buildNetworkingInsights(contacts, interactions, range, now);
   const contactName = new Map(contacts.map(c => [c.id, c.name]));
   const activity = interactions
-    .slice()
+    .filter(it => it.date >= range.from && it.date <= range.to)
     .sort((a, b) => b.date.getTime() - a.date.getTime())
     .map(it => ({
       id: it.id,

@@ -1,12 +1,14 @@
-import Link from "next/link";
-import { formatDate, formatDaysAgo } from "@/lib/date";
+import { formatDate } from "@/lib/date";
 import { INTERACTION_TYPE_LABELS } from "@/lib/networking";
-import { RELATIONSHIP_LABELS, relationshipLabel } from "@/lib/contacts";
+import { RELATIONSHIP_LABELS } from "@/lib/contacts";
 import type { NetworkingInsights } from "@/lib/networking";
 import type { ActivityItem } from "@/lib/queries/networking";
 import StatCard from "@/components/StatCard";
 import EmptyState from "@/components/EmptyState";
+import ActivityHeatmap from "@/components/charts/ActivityHeatmap";
 import InsightsActivityList from "./InsightsActivityList";
+import HealthBreakdown from "./insights/HealthBreakdown";
+import { Fading, MostInTouch, NeedsAttention } from "./insights/PeopleLists";
 
 function shortDate(key: string) {
   const d = new Date(key);
@@ -115,6 +117,22 @@ function BarList({
   );
 }
 
+function delta(current: number, previous: number) {
+  if (current === previous) {
+    return {
+      text: "same as before",
+      direction: "same" as const,
+      tone: "neutral" as const,
+    };
+  }
+  const diff = current - previous;
+  return {
+    text: `${diff > 0 ? "+" : ""}${diff} vs previous`,
+    direction: diff > 0 ? ("up" as const) : ("down" as const),
+    tone: diff > 0 ? ("good" as const) : ("bad" as const),
+  };
+}
+
 export default function InsightsPanel({
   insights,
   activity,
@@ -122,21 +140,64 @@ export default function InsightsPanel({
   insights: NetworkingInsights;
   activity: ActivityItem[];
 }) {
+  const maxDay = Math.max(1, ...insights.days.map(d => d.count));
+  const attention = insights.health
+    .filter(h => h.status === "drifting" || h.status === "never")
+    .reduce((n, h) => n + h.count, 0);
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Touches" value={insights.touches} icon="users" />
-        <StatCard label="Calls" value={insights.calls} icon="phone" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="Touches"
+          value={insights.touches}
+          icon="users"
+          delta={delta(insights.touches, insights.previousTouches)}
+        />
         <StatCard
           label="People reached"
           value={insights.uniquePeople}
           icon="heart"
         />
+        <StatCard label="Calls" value={insights.calls} icon="phone" />
+        <StatCard
+          label="Need attention"
+          value={attention}
+          icon="alert"
+          tone={attention > 0 ? "warn" : "good"}
+          href="/dashboard/networking"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="section-title mb-3">Relationship health</h2>
+          <HealthBreakdown health={insights.health} />
+        </section>
+        <section className="card">
+          <h2 className="section-title mb-3">Daily activity</h2>
+          <ActivityHeatmap days={insights.days} max={maxDay} unit="log" />
+        </section>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="card">
-          <h2 className="section-title mb-3">Frequency</h2>
+        <section className="card">
+          <h2 className="section-title mb-3">Most in touch</h2>
+          <MostInTouch people={insights.mostInTouch} />
+        </section>
+        <section className="card">
+          <h2 className="section-title mb-3">Fading</h2>
+          <Fading people={insights.fading} />
+        </section>
+        <section className="card">
+          <h2 className="section-title mb-3">Needs attention</h2>
+          <NeedsAttention people={insights.overdue} />
+        </section>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="card">
+          <h2 className="section-title mb-3">Per week</h2>
           {insights.frequency.every(p => p.count === 0) ? (
             <EmptyState
               variant="inline"
@@ -147,10 +208,10 @@ export default function InsightsPanel({
           ) : (
             <FrequencyChart points={insights.frequency} />
           )}
-        </div>
+        </section>
 
-        <div className="card">
-          <h2 className="section-title mb-3">Type mix</h2>
+        <section className="card">
+          <h2 className="section-title mb-3">How you connect</h2>
           <BarList
             items={insights.typeMix.map(t => ({
               key: t.type,
@@ -159,9 +220,9 @@ export default function InsightsPanel({
             }))}
             label={i => i.label}
           />
-        </div>
+        </section>
 
-        <div className="card">
+        <section className="card">
           <h2 className="section-title mb-3">By relationship</h2>
           <BarList
             items={insights.relationshipMix.map(r => ({
@@ -171,80 +232,39 @@ export default function InsightsPanel({
             }))}
             label={i => i.label}
           />
-        </div>
+        </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="card">
-          <h2 className="section-title mb-3">Overdue</h2>
-          {insights.overdue.length === 0 ? (
-            <EmptyState
-              variant="inline"
-              headingLevel="h3"
-              icon="check"
-              title="Everyone is within cadence"
-            />
-          ) : (
-            <ul className="space-y-2">
-              {insights.overdue.map(c => (
-                <li
-                  key={c.id}
-                  className="flex items-center justify-between gap-3 text-sm"
-                >
-                  <div>
-                    <Link
-                      href={`/dashboard/networking/${c.id}`}
-                      className="font-medium text-brand-700 hover:underline dark:text-brand-400"
-                    >
-                      {c.name}
-                    </Link>
-                    {relationshipLabel(c.relationship) && (
-                      <span className="text-muted">
-                        {" "}
-                        · {relationshipLabel(c.relationship)}
-                      </span>
-                    )}
-                  </div>
-                  <span className="badge-warning">
-                    {c.lastTouch ? formatDaysAgo(c.lastTouch) : "no contact"}
+      <section className="card">
+        <h2 className="section-title mb-3">What you talk about</h2>
+        {insights.topics.length === 0 ? (
+          <EmptyState
+            variant="inline"
+            headingLevel="h3"
+            icon="sparkles"
+            title="No topics yet"
+            description="Add topics when you log to see what your conversations are about."
+          />
+        ) : (
+          <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            {insights.topics.slice(0, 12).map(t => (
+              <li key={t.topic}>
+                <div className="mb-0.5 flex justify-between text-sm">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                    {t.topic}
                   </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="card">
-          <h2 className="section-title mb-3">Topics</h2>
-          {insights.topics.length === 0 ? (
-            <EmptyState
-              variant="inline"
-              headingLevel="h3"
-              icon="sparkles"
-              title="No topics yet"
-              description="Add topic chips on logs to see trends."
-            />
-          ) : (
-            <div className="space-y-3">
-              {insights.topics.slice(0, 12).map(t => (
-                <div key={t.topic}>
-                  <div className="mb-1 flex justify-between text-sm">
-                    <span className="font-medium text-slate-700 dark:text-slate-200">
-                      {t.topic}
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {t.count}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted">
-                    {t.people.map(p => `${p.name} (${p.count})`).join(" · ")}
-                  </p>
+                  <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                    {t.count}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+                <p className="truncate text-xs text-muted">
+                  {t.people.map(p => `${p.name} (${p.count})`).join(" · ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <InsightsActivityList items={activity} />
     </div>

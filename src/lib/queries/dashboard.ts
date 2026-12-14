@@ -137,6 +137,7 @@ export async function getDashboardStats(userId: string, todayKey: string) {
           where: { userId, deletedAt: null },
           select: {
             touchCadenceDays: true,
+            snoozedUntil: true,
             interactions: {
               orderBy: { date: "desc" },
               take: 1,
@@ -203,6 +204,7 @@ export async function getDashboardStats(userId: string, todayKey: string) {
             ? coerceDate(c.interactions[0].date)
             : null,
           touchCadenceDays: c.touchCadenceDays,
+          snoozedUntil: c.snoozedUntil ? coerceDate(c.snoozedUntil) : null,
         })),
         day
       );

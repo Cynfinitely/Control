@@ -169,7 +169,7 @@ export async function togglePlanBlockStatus(
   if (nextStatus === "done" && block.linkType === "followup" && block.linkId) {
     await prisma.followUp.updateMany({
       where: { id: block.linkId, userId, done: false },
-      data: { done: true },
+      data: { done: true, completedAt: new Date() },
     });
     invalidateNetworking(userId);
   } else if (
@@ -179,7 +179,7 @@ export async function togglePlanBlockStatus(
   ) {
     await prisma.followUp.updateMany({
       where: { id: block.linkId, userId, done: true },
-      data: { done: false },
+      data: { done: false, completedAt: null },
     });
     invalidateNetworking(userId);
   }
