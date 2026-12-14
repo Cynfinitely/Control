@@ -358,6 +358,7 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
     const notifications = await import("@/lib/queries/notifications");
     const migraine = await import("@/lib/queries/migraine");
     const networking = await import("@/lib/queries/networking");
+    const networkingToday = await import("@/lib/queries/networking-today");
     const plan = await import("@/lib/queries/plan");
     const principles = await import("@/lib/queries/principles");
     const religious = await import("@/lib/queries/religious");
@@ -409,6 +410,9 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
       networking.getPeopleRows(userId),
       networking.getOverduePeople(userId),
       networking.getInsightsSource(userId, { from, to }),
+      networkingToday.getOpenFollowUps(userId),
+      networkingToday.getTodayData(userId),
+      networkingToday.getPersonDetail(userId, ids.contact),
       plan.getDayPlanBlocks(userId, dayKey),
       plan.getPlanTemplates(userId),
       plan.getDismissedSuggestionKeys(userId, dayKey),
@@ -477,6 +481,9 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
     const goals = await import("@/app/dashboard/goals/actions");
     const career = await import("@/app/dashboard/career/actions");
     const networking = await import("@/app/dashboard/networking/actions");
+    const people = await import("@/app/dashboard/networking/person-actions");
+    const followUps =
+      await import("@/app/dashboard/networking/follow-up-actions");
     const calendar = await import("@/app/dashboard/calendar/actions");
     const plan = await import("@/app/dashboard/plan/actions");
     const work = await import("@/app/dashboard/work/actions");
@@ -592,15 +599,23 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
           ),
       ],
       [
-        "networking.logInteraction",
-        async () =>
-          (networking as Record<string, unknown>).logInteraction &&
-          (
-            networking as unknown as Record<
-              string,
-              (fd: FormData) => Promise<unknown>
-            >
-          ).logInteraction(form({ contactId: ids.contact, note: "Beta note" })),
+        "networking.logTouchForm",
+        () =>
+          networking.logTouchForm(
+            null,
+            form({
+              contactId: ids.contact,
+              summary: "Beta note",
+              followUpNote: "Beta follow-up",
+            })
+          ),
+      ],
+      [
+        "followUps.createFollowUp",
+        () =>
+          followUps.createFollowUp(
+            form({ contactId: ids.contact, note: "Beta follow-up" })
+          ),
       ],
       [
         "goals.addMilestone",
@@ -704,6 +719,49 @@ describe.skipIf(!sqliteClientAvailable())("two-user data isolation", () => {
         () =>
           networking.deleteInteraction(
             form({ id: ids.interaction, contactId: ids.contact })
+          ),
+      ],
+      [
+        "networking.updateInteractionForm",
+        () =>
+          networking.updateInteractionForm(
+            null,
+            form({
+              id: ids.interaction,
+              contactId: ids.contact,
+              summary: "hijacked",
+            })
+          ),
+      ],
+      [
+        "people.setRhythm",
+        () => people.setRhythm(form({ id: ids.contact, days: "7" })),
+      ],
+      [
+        "people.snoozeContact",
+        () => people.snoozeContact(form({ id: ids.contact, days: "7" })),
+      ],
+      [
+        "people.setPinned",
+        () => people.setPinned(form({ id: ids.contact, pinned: "true" })),
+      ],
+      [
+        "followUps.setFollowUpDone",
+        () =>
+          followUps.setFollowUpDone(form({ id: ids.followUp, done: "true" })),
+      ],
+      [
+        "followUps.updateFollowUp",
+        () =>
+          followUps.updateFollowUp(
+            form({ id: ids.followUp, contactId: ids.contact, note: "hijacked" })
+          ),
+      ],
+      [
+        "followUps.deleteFollowUp",
+        () =>
+          followUps.deleteFollowUp(
+            form({ id: ids.followUp, contactId: ids.contact })
           ),
       ],
       [

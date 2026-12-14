@@ -782,7 +782,10 @@ model Contact {
   tags             String?
   notes            String?
   birthday         DateTime?
-  touchCadenceDays Int?
+  touchCadenceDays Int? // null = default (30 days), 0 = no rhythm
+  howWeMet         String?
+  pinned           Boolean          @default(false)
+  snoozedUntil     DateTime?
   deletedAt        DateTime?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
@@ -873,6 +876,9 @@ model Interaction {
   topics    String?
   date      DateTime
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  followUps FollowUp[]
 
   @@index([userId, date])
   @@index([contactId])
@@ -883,13 +889,17 @@ model FollowUp {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   contactId String
-  contact   Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  note      String
-  dueDate   DateTime?
-  done      Boolean   @default(false)
-  createdAt DateTime  @default(now())
+  contact       Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  interactionId String?
+  interaction   Interaction? @relation(fields: [interactionId], references: [id], onDelete: SetNull)
+  note          String
+  dueDate       DateTime?
+  done          Boolean      @default(false)
+  completedAt   DateTime?
+  createdAt     DateTime     @default(now())
 
   @@index([userId, done])
+  @@index([userId, done, dueDate])
   @@index([contactId])
 }
 

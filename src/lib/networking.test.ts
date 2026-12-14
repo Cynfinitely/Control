@@ -49,6 +49,19 @@ describe("isOverdue", () => {
     expect(isOverdue(new Date("2026-08-20T10:00:00"), 7, now)).toBe(false);
     expect(isOverdue(new Date("2026-08-10T10:00:00"), 7, now)).toBe(true);
   });
+
+  it("never flags people with no rhythm or a running snooze", () => {
+    expect(isOverdue(null, 0, now)).toBe(false);
+    expect(isOverdue(new Date("2026-01-01T10:00:00"), 0, now)).toBe(false);
+    expect(
+      isOverdue(
+        new Date("2026-07-01T10:00:00"),
+        30,
+        now,
+        new Date("2026-09-01T00:00:00")
+      )
+    ).toBe(false);
+  });
 });
 
 describe("countOverdueContacts", () => {
@@ -186,5 +199,37 @@ describe("buildNetworkingInsights", () => {
       p => p.weekStart === "2026-08-17"
     );
     expect(weekOfAug17?.count).toBe(1);
+
+    expect(insights.health.find(h => h.status === "drifting")?.count).toBe(1);
+    expect(insights.health.find(h => h.status === "never")?.count).toBe(1);
+    expect(insights.mostInTouch[0]).toEqual({
+      id: "mom",
+      name: "Mother",
+      count: 2,
+    });
+    expect(insights.overdue[0].id).toBe("boss");
+    expect(insights.overdue[0].daysOverdue).toBe(25);
+    expect(insights.previousTouches).toBe(1);
+    expect(insights.days.find(d => d.date === "2026-08-20")?.count).toBe(1);
+    // Days after "now" are not part of the heatmap.
+    expect(insights.days.at(-1)?.date).toBe("2026-08-25");
+  });
+
+  it("flags people you talk to much less than in the previous period", () => {
+    const range = rangeForNetworkingPeriod("monthly", now);
+    const july = (d: number) => new Date(`2026-07-${d}T10:00:00`);
+    const insights = buildNetworkingInsights(
+      contacts,
+      [
+        ...interactions,
+        { ...interactions[3], id: "5", date: july(10) },
+        { ...interactions[3], id: "6", date: july(20) },
+      ],
+      range,
+      now
+    );
+    expect(insights.fading).toEqual([
+      { id: "boss", name: "Boss", count: 0, previous: 3 },
+    ]);
   });
 });
