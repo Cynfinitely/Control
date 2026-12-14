@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildTodayQueue, type QueueContact } from "./networking-queue";
+import {
+  buildTodayQueue,
+  followUpDueLabel,
+  reachOutReason,
+  type QueueContact,
+} from "./networking-queue";
 
 const now = new Date("2026-08-25T12:00:00");
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
@@ -91,5 +96,33 @@ describe("buildTodayQueue", () => {
       q.comingUp.map(c => (c.kind === "followup" ? c.kind : c.contact.id))
     ).toEqual(["soon", "bday"]);
     expect(q.counts.birthdaysThisWeek).toBe(1);
+  });
+});
+
+describe("labels", () => {
+  it("describes follow-up timing", () => {
+    expect(followUpDueLabel(null)).toBe("No date");
+    expect(followUpDueLabel(0)).toBe("Due today");
+    expect(followUpDueLabel(-1)).toBe("1 day late");
+    expect(followUpDueLabel(-4)).toBe("4 days late");
+    expect(followUpDueLabel(1)).toBe("Tomorrow");
+    expect(followUpDueLabel(5)).toBe("In 5 days");
+  });
+
+  it("explains why someone needs a nudge", () => {
+    const q = buildTodayQueue({
+      contacts: [
+        person("a", { lastTouch: daysAgo(44), touchCadenceDays: 30 }),
+        person("b", { lastTouch: null }),
+      ],
+      followUps: [],
+      now,
+    });
+    expect(reachOutReason(q.reachOut[0])).toBe(
+      "6 weeks since you were in touch · 2 weeks past your rhythm"
+    );
+    expect(reachOutReason(q.reachOut[1])).toBe(
+      "You haven't logged anything with them yet"
+    );
   });
 });

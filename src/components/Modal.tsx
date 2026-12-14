@@ -56,10 +56,12 @@ export default function Modal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
+    // An explicit [data-autofocus] wins over earlier fields and buttons.
     const target =
       initialFocusRef?.current ??
+      dialog.querySelector<HTMLElement>("[data-autofocus]") ??
       dialog.querySelector<HTMLElement>(
-        "[data-autofocus], input:not([type=hidden]):not([disabled]), textarea, select, button:not([data-modal-close])"
+        "input:not([type=hidden]):not([disabled]), textarea, select, button:not([data-modal-close])"
       );
     target?.focus();
 

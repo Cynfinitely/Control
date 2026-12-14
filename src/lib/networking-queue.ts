@@ -173,3 +173,29 @@ export function buildTodayQueue({
     },
   };
 }
+
+/** "Due today", "2 days late", "In 3 days", "No date". */
+export function followUpDueLabel(daysUntil: number | null): string {
+  if (daysUntil === null) return "No date";
+  if (daysUntil === 0) return "Due today";
+  if (daysUntil === -1) return "1 day late";
+  if (daysUntil < 0) return `${-daysUntil} days late`;
+  if (daysUntil === 1) return "Tomorrow";
+  return `In ${daysUntil} days`;
+}
+
+function spanLabel(days: number): string {
+  if (days >= 60) return `${Math.round(days / 30)} months`;
+  if (days >= 14) return `${Math.round(days / 7)} weeks`;
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+/** Why someone is on the list, in plain words. */
+export function reachOutReason(item: ReachOutItem): string {
+  if (item.status === "never" || item.daysOverdue === null) {
+    return "You haven't logged anything with them yet";
+  }
+  const rhythm = rhythmDays(item.contact.touchCadenceDays);
+  const since = rhythm + item.daysOverdue;
+  return `${spanLabel(since)} since you were in touch · ${spanLabel(item.daysOverdue)} past your rhythm`;
+}
