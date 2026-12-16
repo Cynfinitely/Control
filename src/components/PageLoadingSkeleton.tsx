@@ -82,9 +82,9 @@ export default function PageLoadingSkeleton({ variant = "default" }: Props) {
   if (variant === "calendar") {
     return (
       <Wrapper className="space-y-4">
-        <HeaderSkeleton titleWidth="w-36" descWidth="w-80" />
+        <HeaderSkeleton titleWidth="w-36" descWidth="w-full max-w-xs" />
         <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-11 w-72 rounded-lg" />
+        <Skeleton className="h-11 w-full max-w-[18rem] rounded-lg" />
         <Skeleton className="h-[28rem] w-full rounded-xl" />
       </Wrapper>
     );
@@ -113,7 +113,7 @@ export default function PageLoadingSkeleton({ variant = "default" }: Props) {
       <Wrapper className="space-y-6">
         <div>
           <Skeleton className="h-8 w-36" />
-          <Skeleton className="mt-2 h-4 w-80" />
+          <Skeleton className="mt-2 h-4 w-full max-w-xs" />
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -137,7 +137,7 @@ export default function PageLoadingSkeleton({ variant = "default" }: Props) {
       <Wrapper className="space-y-8">
         <div>
           <Skeleton className="h-8 w-28" />
-          <Skeleton className="mt-2 h-4 w-72" />
+          <Skeleton className="mt-2 h-4 w-full max-w-[18rem]" />
         </div>
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="space-y-3">

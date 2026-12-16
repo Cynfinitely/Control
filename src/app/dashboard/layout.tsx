@@ -1,5 +1,5 @@
 import Providers from "@/components/Providers";
-import Sidebar from "@/components/Sidebar";
+import Sidebar from "@/components/nav/Sidebar";
 import CommandPalette from "@/components/CommandPalette";
 import MainContainer from "@/components/MainContainer";
 import ModulesProvider from "@/components/ModulesProvider";
@@ -22,7 +22,7 @@ export default async function DashboardLayout({
 
   return (
     <Providers>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-dvh">
         <Sidebar
           name={user.name ?? "User"}
           email={user.email ?? ""}
@@ -32,7 +32,7 @@ export default async function DashboardLayout({
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-x-clip pt-14 outline-none md:pt-0"
+          className="min-w-0 flex-1 overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] outline-none md:pb-0"
         >
           <ModulesProvider disabled={disabledModules}>
             <MainContainer>{children}</MainContainer>

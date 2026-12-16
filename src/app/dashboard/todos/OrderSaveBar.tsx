@@ -22,7 +22,7 @@ export default function OrderSaveBar({
   }, []);
 
   return (
-    <div className="card sticky top-2 z-20 mb-3 flex flex-wrap items-center justify-between gap-2 py-2 shadow-md">
+    <div className="card sticky top-[calc(var(--header-h)+0.5rem)] z-20 mb-3 flex flex-wrap items-center justify-between gap-2 py-2 shadow-md">
       <p className="text-sm font-medium" aria-live="polite">
         Unsaved order changes
       </p>

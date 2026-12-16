@@ -71,7 +71,7 @@ export default async function FoodWeekPage(props: {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <StatCard
           size="sm"
           label="Days logged"
@@ -161,7 +161,7 @@ export default async function FoodWeekPage(props: {
               {nutrition.daysWithData === 1 ? "day" : "days"} with nutrition
               data.
             </p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
               <StatCard
                 size="sm"
                 surface="tile"

@@ -110,7 +110,7 @@ export default function NotificationBell({ align = "right" }: Props) {
           aria-labelledby={titleId}
           tabIndex={-1}
           className={clsx(
-            "absolute z-[71] mt-2 w-[min(calc(100vw-1rem),22rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl outline-none dark:border-slate-700 dark:bg-slate-800",
+            "popover absolute z-[71] mt-2 w-[min(calc(100vw-1rem),22rem)] overflow-hidden outline-none",
             align === "left" ? "left-0" : "right-0"
           )}
         >
@@ -128,7 +128,7 @@ export default function NotificationBell({ align = "right" }: Props) {
               </button>
             )}
           </div>
-          <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-700">
+          <ul className="max-h-[min(24rem,calc(100dvh-9rem))] overscroll-contain divide-y divide-slate-100 overflow-y-auto dark:divide-slate-700">
             {items.length === 0 && (
               <li className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                 {pending ? "Loading…" : "You're all caught up."}

@@ -93,7 +93,7 @@ export default function ReportRangeBar(props: Props) {
     "Custom range";
 
   return (
-    <div className="no-print sticky top-0 z-20 -mx-4 mb-6 border-b border-slate-200 bg-slate-50/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90 sm:mx-0 sm:rounded-xl sm:border sm:px-4">
+    <div className="no-print sticky top-[var(--header-h)] z-20 -mx-4 mb-6 border-b border-slate-200 bg-slate-50/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90 sm:mx-0 sm:rounded-xl sm:border sm:px-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="relative">
           <button
@@ -117,16 +117,16 @@ export default function ReportRangeBar(props: Props) {
               id="report-range-panel"
               role="dialog"
               aria-label="Choose report range"
-              className="absolute left-0 top-full z-30 mt-2 flex max-h-[80vh] w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800 sm:w-auto sm:flex-row"
+              className="popover absolute left-0 top-full z-30 mt-2 flex max-h-[min(80dvh,40rem)] w-[100cqw] max-w-[100cqw] flex-col overflow-y-auto xl:w-auto xl:flex-row"
             >
               <nav
                 aria-label="Range presets"
-                className="border-b border-slate-200 p-2 dark:border-slate-700 sm:w-44 sm:border-b-0 sm:border-r"
+                className="border-b border-slate-200 p-2 dark:border-slate-700 xl:w-44 xl:shrink-0 xl:border-b-0 xl:border-r"
               >
                 {groups.map(group => (
                   <div key={group} className="mb-1">
                     <p className="eyebrow px-2 pb-1 pt-2">{group}</p>
-                    <ul className="grid grid-cols-2 sm:grid-cols-1">
+                    <ul className="grid grid-cols-2 xl:grid-cols-1">
                       {props.shortcuts
                         .filter(s => s.group === group)
                         .map(s => {

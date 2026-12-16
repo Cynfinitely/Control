@@ -1,0 +1,214 @@
+/* ------------------------------------------------------------------ Themes
+ * Colour ramps come from src/lib/themes.ts (inlined in <head> by the root
+ * layout). This file holds what a ramp can't express: fonts, shape, depth
+ * and the per-theme atmosphere. Keep every effect reduced-motion safe.
+ */
+
+:root {
+  --font-body: var(--ff-inter);
+  --font-display: var(--ff-inter);
+  --radius-sm: 0.25rem;
+  --radius: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --shadow-card:
+    0 1px 2px rgb(var(--slate-900) / 0.04),
+    0 4px 16px -8px rgb(var(--slate-900) / 0.08);
+  --shadow-pop: 0 12px 40px -12px rgb(var(--slate-900) / 0.28);
+  --display-tracking: -0.02em;
+  --display-transform: none;
+  --display-scale: 1;
+  /* Height of the fixed mobile header; sticky bars sit below it. */
+  --header-h: calc(3.5rem + env(safe-area-inset-top));
+}
+@media (min-width: 768px) {
+  :root {
+    --header-h: 0px;
+  }
+}
+.dark {
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 16px 48px -12px rgb(0 0 0 / 0.6);
+}
+
+/* ------------------------------------------------------------------ Aurora */
+[data-theme="aurora"] {
+  --font-body: var(--ff-jakarta);
+  --font-display: var(--ff-grotesk);
+  --radius: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
+  --aurora-a: 45 212 191;
+  --aurora-b: 139 92 246;
+  --aurora-c: 236 72 153;
+  --aurora-alpha: 0.18;
+}
+[data-theme="aurora"].dark {
+  --aurora-alpha: 0.28;
+}
+[data-theme="aurora"] body {
+  isolation: isolate;
+}
+[data-theme="aurora"] body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      40% 35% at 20% 20%,
+      rgb(var(--aurora-a) / var(--aurora-alpha)),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 80% 10%,
+      rgb(var(--aurora-b) / var(--aurora-alpha)),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 45% at 60% 90%,
+      rgb(var(--aurora-c) / calc(var(--aurora-alpha) * 0.7)),
+      transparent 70%
+    );
+  filter: blur(40px);
+  animation: aurora-drift 28s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, 3%, 0) rotate(6deg) scale(1.08);
+  }
+  100% {
+    transform: translate3d(3%, -2%, 0) rotate(-4deg) scale(1.02);
+  }
+}
+/* Frosted surfaces: let the aurora glow through cards and chrome. */
+[data-theme="aurora"] .card,
+[data-theme="aurora"] .card-flush,
+[data-theme="aurora"] .glass {
+  background-color: rgb(var(--white) / 0.68);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-color: rgb(var(--white) / 0.7);
+}
+[data-theme="aurora"].dark .card,
+[data-theme="aurora"].dark .card-flush,
+[data-theme="aurora"].dark .glass {
+  background-color: rgb(var(--slate-800) / 0.55);
+  border-color: rgb(var(--slate-600) / 0.45);
+}
+[data-theme="aurora"] .btn-primary,
+[data-theme="aurora"] .chip-active {
+  background-image: linear-gradient(
+    135deg,
+    rgb(var(--brand-600)),
+    rgb(var(--brand-500)) 55%,
+    rgb(13 148 136)
+  );
+}
+
+/* -------------------------------------------------------------- Retro Arcade */
+[data-theme="retro"] {
+  --font-body: var(--ff-mono);
+  --font-display: var(--ff-pixel);
+  --radius-sm: 0;
+  --radius: 0;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --display-tracking: 0.02em;
+  --display-scale: 0.86;
+  --retro-shadow: rgb(var(--slate-900));
+  --shadow-card: 4px 4px 0 var(--retro-shadow);
+  --shadow-pop: 6px 6px 0 var(--retro-shadow);
+}
+[data-theme="retro"].dark {
+  --retro-shadow: rgb(var(--brand-500) / 0.55);
+}
+[data-theme="retro"] .card,
+[data-theme="retro"] .card-flush {
+  border-width: 2px;
+  border-color: rgb(var(--slate-900));
+}
+[data-theme="retro"].dark .card,
+[data-theme="retro"].dark .card-flush {
+  border-color: rgb(var(--slate-600));
+}
+[data-theme="retro"] .btn-primary,
+[data-theme="retro"] .btn-ghost,
+[data-theme="retro"] .btn-danger,
+[data-theme="retro"] .btn-danger-solid {
+  box-shadow: 2px 2px 0 var(--retro-shadow);
+}
+[data-theme="retro"] .btn-primary:active,
+[data-theme="retro"] .btn-ghost:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+/* CRT scanlines, dark mode only. */
+[data-theme="retro"].dark body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.025) 0 1px,
+    transparent 1px 3px
+  );
+}
+[data-theme="retro"] ::selection {
+  background: rgb(var(--brand-500));
+  color: rgb(var(--white));
+}
+
+/* ------------------------------------------------------------------ Japandi */
+[data-theme="japandi"] {
+  --font-body: var(--ff-dmsans);
+  --font-display: var(--ff-serif);
+  --radius-sm: 0.25rem;
+  --radius: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --display-tracking: 0;
+  --shadow-card: none;
+  --shadow-pop: 0 18px 48px -24px rgb(var(--slate-900) / 0.35);
+}
+[data-theme="japandi"] .card,
+[data-theme="japandi"] .card-flush {
+  border-color: rgb(var(--slate-200) / 0.8);
+}
+[data-theme="japandi"].dark .card,
+[data-theme="japandi"].dark .card-flush {
+  border-color: rgb(var(--slate-700) / 0.7);
+}
+/* Faint washi-paper grain. */
+[data-theme="japandi"] body {
+  background-image: radial-gradient(
+    rgb(var(--slate-400) / 0.07) 1px,
+    transparent 1px
+  );
+  background-size: 4px 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="aurora"] body::before {
+    animation: none;
+  }
+}
+
+/* The pixel face runs wide; keep the wordmark on one line. */
+[data-theme="retro"] .logo-word {
+  font-size: 0.78em;
+}

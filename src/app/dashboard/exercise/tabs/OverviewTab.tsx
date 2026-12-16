@@ -76,7 +76,7 @@ export default async function OverviewTab({
     <div className="space-y-8">
       <section
         aria-label="This week"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-3 @2xl:grid-cols-4"
       >
         <StatCard
           label="Workouts this week"

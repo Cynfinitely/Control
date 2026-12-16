@@ -135,6 +135,9 @@ export default function TodoRow({
       style={style}
       className={clsx(
         "group flex items-center gap-3",
+        // Reorder mode adds a handle, rank and Move menu: on phones the
+        // actions drop to their own line so the title keeps its width.
+        reorder && "flex-wrap sm:flex-nowrap",
         compact ? "py-2" : "px-4 py-3",
         reorder &&
           "relative bg-white first:rounded-t-xl last:rounded-b-xl dark:bg-slate-800",
@@ -172,14 +175,19 @@ export default function TodoRow({
         </p>
         {!compact && <TodoBadges todo={todo} showSlot={showSlot} />}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div
+        className={clsx(
+          "flex shrink-0 items-center gap-1",
+          reorder && "w-full justify-end sm:w-auto"
+        )}
+      >
         {editing && (
           <IconButton
             icon="pencil"
             disabled={pending}
             onClick={() => editing.onStart(todo.id)}
             aria-label={`Edit “${todo.title}”`}
-            className="sm:opacity-60 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+            className="[@media(hover:hover)]:opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
           />
         )}
         {reorder && <MoveMenu todo={todo} reorder={reorder} />}

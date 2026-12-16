@@ -103,7 +103,7 @@ function ToastItemView({
       <button
         type="button"
         onClick={() => onDismiss(item.id)}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md opacity-70 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md opacity-70 sm:h-9 sm:w-9 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
         aria-label="Dismiss notification"
       >
         <Icon name="x" className="h-4 w-4" />
@@ -153,7 +153,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-relevant="additions"
-        className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] mx-auto flex w-full max-w-sm flex-col gap-2 px-4 sm:left-auto sm:right-4 sm:mx-0 sm:px-0"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[100] md:bottom-4 mx-auto flex w-full max-w-sm flex-col gap-2 px-4 sm:left-auto sm:right-4 sm:mx-0 sm:px-0"
       >
         {toasts.map(item => (
           <ToastItemView key={item.id} item={item} onDismiss={dismiss} />

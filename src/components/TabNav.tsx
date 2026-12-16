@@ -35,8 +35,10 @@ export default function TabNav({
       aria-label={rest["aria-label"]}
       className={clsx(
         "-mx-4 flex flex-nowrap gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0",
+        // An inset line instead of a border, so active underlines aren't
+        // clipped by the scroll container.
         variant === "underline" &&
-          "border-b border-slate-200 dark:border-slate-700",
+          "shadow-[inset_0_-1px_0_rgb(var(--slate-200))] dark:shadow-[inset_0_-1px_0_rgb(var(--slate-700))]",
         variant === "pills" && "pb-1",
         className ?? "mb-6"
       )}
@@ -51,7 +53,7 @@ export default function TabNav({
             className={clsx(
               "inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium transition",
               variant === "underline" && [
-                "-mb-px border-b-2 px-3",
+                "border-b-2 px-3",
                 isActive
                   ? "border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300"
                   : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",

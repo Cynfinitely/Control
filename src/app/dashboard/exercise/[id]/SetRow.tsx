@@ -55,7 +55,7 @@ export default function SetRow({
         <ActionForm
           action={updateSet}
           onSuccess={() => setEditing(false)}
-          className="grid grid-cols-2 gap-2 sm:flex sm:items-end"
+          className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end"
         >
           <input type="hidden" name="id" value={set.id} />
           <input type="hidden" name="workoutId" value={workoutId} />
