@@ -223,7 +223,7 @@ export default function MigraineDiary({
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-      <div className="order-3 grid grid-cols-3 gap-3 lg:order-none lg:col-span-2">
+      <div className="order-3 grid grid-cols-1 gap-3 @sm:grid-cols-3 lg:order-none lg:col-span-2">
         <StatCard
           size="sm"
           label="Migraine days"

@@ -164,7 +164,7 @@ export default function Timeline({
                   </div>
                 )}
               </div>
-              <div className="-my-1 flex shrink-0 items-start opacity-100 transition sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+              <div className="-my-1 flex shrink-0 items-start opacity-100 transition [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
                 <button
                   type="button"
                   className="btn-icon h-9 w-9"

@@ -382,7 +382,7 @@ export default async function CareerPage(props: {
                 </div>
                 <ActionForm
                   action={updateSkillLevel}
-                  className="flex items-end gap-2"
+                  className="flex flex-wrap items-end gap-2"
                 >
                   <input type="hidden" name="id" value={s.id} />
                   <FormField
@@ -838,10 +838,10 @@ export default async function CareerPage(props: {
                     </p>
                   )}
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <ActionForm
                     action={updateJobStage}
-                    className="flex items-end gap-2"
+                    className="flex flex-wrap items-end gap-2"
                   >
                     <input type="hidden" name="id" value={j.id} />
                     <FormField

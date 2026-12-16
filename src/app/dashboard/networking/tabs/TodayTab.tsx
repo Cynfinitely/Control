@@ -17,7 +17,7 @@ function Summary({
   items: { label: string; value: number; tone?: "warn" | "default" }[];
 }) {
   return (
-    <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl className="mb-6 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
       {items.map(item => (
         <div key={item.label} className="card px-4 py-3">
           <dt className="text-xs text-muted">{item.label}</dt>

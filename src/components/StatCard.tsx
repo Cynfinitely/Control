@@ -114,7 +114,7 @@ export default function StatCard({
           <Icon name={icon} className="h-4 w-4 shrink-0 text-brand-500" />
         )}
       </div>
-      <div className="mt-1 flex items-end justify-between gap-2">
+      <div className="mt-1 flex flex-col gap-1 @[12rem]:flex-row @[12rem]:items-end @[12rem]:justify-between @[12rem]:gap-2">
         <div className="min-w-0">
           <p
             className={clsx(
@@ -129,7 +129,7 @@ export default function StatCard({
         {trend && (
           <Sparkline
             values={trend}
-            className="mb-1 shrink-0 text-brand-500 dark:text-brand-400"
+            className="shrink-0 text-brand-500 dark:text-brand-400 @[12rem]:mb-1"
           />
         )}
       </div>
@@ -165,9 +165,9 @@ export default function StatCard({
   const classes = clsx(
     surface === "card" ? "card" : "tile",
     surface === "card" && size === "sm" && "p-4",
-    "block min-w-0",
+    "@container block min-w-0",
     href &&
-      "transition hover:border-brand-300 hover:shadow-md dark:hover:border-brand-700",
+      "card-interactive hover:border-brand-300 dark:hover:border-brand-700",
     className
   );
 

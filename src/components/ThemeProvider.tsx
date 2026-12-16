@@ -6,15 +6,28 @@ import {
   useEffect,
   useSyncExternalStore,
 } from "react";
-import Icon from "@/components/Icon";
 import { useIsClient, useLocalStorage } from "@/lib/use-client-store";
+import {
+  DEFAULT_THEME,
+  getTheme,
+  isMode,
+  isThemeId,
+  type Mode,
+  type ThemeId,
+} from "@/lib/themes";
 
-type Theme = "light" | "dark" | "system";
+// Storage keys; THEME_BOOT_SCRIPT in src/lib/themes.ts reads the same ones.
+const MODE_KEY = "control-theme";
+const THEME_KEY = "control-palette";
 
 type ThemeContextValue = {
-  theme: Theme;
+  /** Light / dark / follow the OS. */
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+  /** Colour theme (Classic, Aurora, …). */
+  theme: ThemeId;
+  setTheme: (theme: ThemeId) => void;
   resolved: "light" | "dark";
-  setTheme: (t: Theme) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -26,14 +39,9 @@ export function useTheme() {
 }
 
 function getSystemTheme(): "light" | "dark" {
-  if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
-}
-
-function applyThemeClass(resolved: "light" | "dark") {
-  document.documentElement.classList.toggle("dark", resolved === "dark");
 }
 
 function subscribeSystemTheme(onChange: () => void) {
@@ -42,81 +50,38 @@ function subscribeSystemTheme(onChange: () => void) {
   return () => mq.removeEventListener("change", onChange);
 }
 
-function isTheme(value: string | null): value is Theme {
-  return value === "light" || value === "dark" || value === "system";
+function applyTheme(theme: ThemeId, resolved: "light" | "dark") {
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.classList.toggle("dark", resolved === "dark");
+  const chrome = getTheme(theme).chrome[resolved];
+  document
+    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+    .forEach(meta => meta.setAttribute("content", chrome));
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [stored, setTheme] = useLocalStorage("control-theme");
-  const theme: Theme = isTheme(stored) ? stored : "system";
+  const [storedMode, setMode] = useLocalStorage(MODE_KEY);
+  const [storedTheme, setTheme] = useLocalStorage(THEME_KEY);
+  const mode: Mode = isMode(storedMode) ? storedMode : "system";
+  const theme: ThemeId = isThemeId(storedTheme) ? storedTheme : DEFAULT_THEME;
   const system = useSyncExternalStore(
     subscribeSystemTheme,
     getSystemTheme,
     (): "light" | "dark" => "light"
   );
-  const resolved = theme === "system" ? system : theme;
+  const resolved = mode === "system" ? system : mode;
   // The inline <head> script already applied the stored theme; don't touch the
-  // class until hydrated, when the stored value is read (avoids a flash).
+  // document until hydrated, when the stored values are read (avoids a flash).
   const hydrated = useIsClient();
 
   useEffect(() => {
-    if (hydrated) applyThemeClass(resolved);
-  }, [hydrated, resolved]);
+    if (hydrated) applyTheme(theme, resolved);
+  }, [hydrated, theme, resolved]);
 
   return (
-    <ThemeContext.Provider value={{ theme, resolved, setTheme }}>
+    <ThemeContext.Provider value={{ mode, setMode, theme, setTheme, resolved }}>
       {children}
     </ThemeContext.Provider>
-  );
-}
-
-export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  return (
-    <div>
-      <label htmlFor="theme-select" className="label">
-        Theme
-      </label>
-      <select
-        id="theme-select"
-        className="input w-full max-w-xs"
-        value={theme}
-        onChange={e => setTheme(e.target.value as Theme)}
-      >
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </div>
-  );
-}
-
-const THEME_ORDER: Theme[] = ["system", "light", "dark"];
-const THEME_LABEL: Record<Theme, string> = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
-};
-const THEME_ICON: Record<Theme, string> = {
-  system: "settings",
-  light: "sun",
-  dark: "moon",
-};
-
-/** Compact cycle button (System → Light → Dark) for the sidebar footer. */
-export function ThemeQuickToggle({ className }: { className?: string }) {
-  const { theme, setTheme } = useTheme();
-  const next =
-    THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length];
-  return (
-    <button
-      type="button"
-      onClick={() => setTheme(next)}
-      className={className ?? "btn-icon"}
-      aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[next]}`}
-      title={`Theme: ${THEME_LABEL[theme]}`}
-    >
-      <Icon name={THEME_ICON[theme]} className="h-5 w-5" />
-    </button>
   );
 }

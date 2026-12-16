@@ -134,10 +134,10 @@ export default async function WorkoutProgramDetail(props: {
           action={addProgramExerciseForm}
           successMessage="Exercise added"
           resetOnSuccess
-          className="grid grid-cols-2 gap-3 sm:grid-cols-12 sm:items-end"
+          className="grid grid-cols-2 gap-3 @3xl:grid-cols-12 @3xl:items-end"
         >
           <input type="hidden" name="programId" value={program.id} />
-          <div className="col-span-2 sm:col-span-5">
+          <div className="col-span-2 @3xl:col-span-5">
             <label className="label" htmlFor="add-ex-name">
               Add exercise
             </label>
@@ -149,7 +149,7 @@ export default async function WorkoutProgramDetail(props: {
               required
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="@3xl:col-span-2">
             <label className="label" htmlFor="add-ex-sets">
               Sets
             </label>
@@ -163,7 +163,7 @@ export default async function WorkoutProgramDetail(props: {
               defaultValue={3}
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="@3xl:col-span-2">
             <label className="label" htmlFor="add-ex-reps">
               Reps <span className="font-normal text-muted">(optional)</span>
             </label>
@@ -176,7 +176,7 @@ export default async function WorkoutProgramDetail(props: {
               className="input"
             />
           </div>
-          <div className="col-span-2 sm:col-span-3">
+          <div className="col-span-2 @3xl:col-span-3">
             <SubmitButton className="btn-primary touch-target w-full">
               Add
             </SubmitButton>

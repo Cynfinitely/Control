@@ -226,7 +226,7 @@ export default async function ProgressTab({
         <>
           <section
             aria-label="Range summary"
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-3 @2xl:grid-cols-4"
           >
             <StatCard
               label="Workouts"

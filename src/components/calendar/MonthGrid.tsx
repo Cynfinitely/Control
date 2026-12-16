@@ -135,7 +135,7 @@ export default function MonthGrid({
                 <button
                   type="button"
                   onClick={() => onCreateAt(day)}
-                  className="pointer-events-auto relative z-10 hidden h-6 w-6 items-center justify-center rounded text-slate-500 opacity-0 transition hover:bg-brand-100 hover:text-brand-700 focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-brand-900 sm:inline-flex"
+                  className="pointer-events-auto relative z-10 hidden h-6 w-6 items-center justify-center rounded text-slate-500 opacity-60 transition [@media(hover:hover)]:opacity-0 hover:bg-brand-100 hover:text-brand-700 focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-brand-900 sm:inline-flex"
                   aria-label={`New event on ${dateLabel}`}
                   title="New event"
                 >

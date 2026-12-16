@@ -17,7 +17,7 @@ export default function GlobalError({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
       <body>
-        <main className="flex min-h-screen items-center justify-center p-4">
+        <main className="flex min-h-dvh items-center justify-center p-4">
           <ErrorRecovery
             error={error}
             reset={() => {

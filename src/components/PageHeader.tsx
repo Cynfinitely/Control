@@ -22,10 +22,10 @@ export default function PageHeader({
   return (
     <header className="mb-6">
       {breadcrumb}
-      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="flex flex-col items-stretch gap-3 @2xl:flex-row @2xl:items-start @2xl:justify-between @2xl:gap-4">
         <div className="min-w-0">
           <div className="flex items-start gap-1">
-            <h1 className="min-w-0 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-[1.75rem] sm:leading-9">
               {title}
             </h1>
             <PageHelp topic={help} />
@@ -37,7 +37,7 @@ export default function PageHeader({
           )}
         </div>
         {action ? (
-          <div className="flex shrink-0 flex-wrap gap-2 sm:pt-0.5 [&>a]:flex-1 [&>button]:flex-1 sm:[&>a]:flex-none sm:[&>button]:flex-none">
+          <div className="flex flex-wrap gap-2 @2xl:max-w-[60%] @2xl:justify-end @2xl:pt-0.5 [&>*]:flex-1 @md:[&>*]:flex-none">
             {action}
           </div>
         ) : null}

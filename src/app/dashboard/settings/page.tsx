@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import PageHeader from "@/components/PageHeader";
 import { ProfileForm, PasswordForm } from "./ProfileForms";
-import { ThemeToggle } from "@/components/ThemeProvider";
+import { ModeControl, ThemeGallery } from "@/components/ThemePicker";
 import { getWeatherPreference } from "@/lib/queries/weather";
 import { getDisabledModules } from "@/lib/queries/modules";
 import WeatherLocationForm from "./WeatherLocationForm";
@@ -40,11 +40,20 @@ export default async function SettingsPage() {
           <WeatherLocationForm current={weatherPref} />
         )}
         <PasswordForm />
-        <section className="card space-y-4" aria-labelledby="appearance-title">
-          <h2 id="appearance-title" className="section-title">
-            Appearance
-          </h2>
-          <ThemeToggle />
+        <section className="card space-y-5" aria-labelledby="appearance-title">
+          <div>
+            <h2 id="appearance-title" className="section-title">
+              Appearance
+            </h2>
+            <p className="hint">
+              Saved on this device. Every theme has a light and a dark mode.
+            </p>
+          </div>
+          <div>
+            <p className="label">Mode</p>
+            <ModeControl />
+          </div>
+          <ThemeGallery />
         </section>
       </div>
     </div>

@@ -86,7 +86,7 @@ export default function SpendingLedger({
         />
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <StatCard
           size="sm"
           label="Income"

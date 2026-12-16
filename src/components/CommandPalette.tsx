@@ -7,6 +7,8 @@ import { visibleNavSections } from "@/lib/nav";
 import { moduleFilter, type ModuleId } from "@/lib/modules";
 import Icon from "@/components/Icon";
 import { useIsMac } from "@/lib/use-client-store";
+import { useTheme } from "@/components/ThemeProvider";
+import { THEMES, type Mode, type ThemeId } from "@/lib/themes";
 
 export const OPEN_COMMAND_PALETTE_EVENT = "control:open-command-palette";
 
@@ -19,10 +21,44 @@ type Item = {
   id: string;
   label: string;
   icon: string;
-  href: string;
-  group: "Actions" | "Pages";
+  group: "Actions" | "Pages" | "Appearance";
   module?: ModuleId;
+  /** Where the item navigates. Appearance items set a preference instead. */
+  href?: string;
+  theme?: ThemeId;
+  mode?: Mode;
 };
+
+const APPEARANCE: Item[] = [
+  ...THEMES.map(t => ({
+    id: `theme-${t.id}`,
+    label: `Theme: ${t.label}`,
+    icon: "palette",
+    group: "Appearance" as const,
+    theme: t.id,
+  })),
+  {
+    id: "mode-light",
+    label: "Light mode",
+    icon: "sun",
+    group: "Appearance",
+    mode: "light",
+  },
+  {
+    id: "mode-dark",
+    label: "Dark mode",
+    icon: "moon",
+    group: "Appearance",
+    mode: "dark",
+  },
+  {
+    id: "mode-system",
+    label: "Match system appearance",
+    icon: "monitor",
+    group: "Appearance",
+    mode: "system",
+  },
+];
 
 const ACTIONS: Item[] = [
   {
@@ -91,6 +127,7 @@ export default function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const listId = useId();
+  const { setTheme, setMode } = useTheme();
 
   useEffect(() => {
     // Opening always starts from an empty search; resetting on close is harmless.
@@ -139,18 +176,27 @@ export default function CommandPalette({
         : []),
     ].map(p => ({ ...p, id: p.href, group: "Pages" as const }));
     const q = query.trim().toLowerCase();
-    return [...moduleFilter(disabledModules).keep(ACTIONS), ...pages].filter(
-      item => item.label.toLowerCase().includes(q)
-    );
+    // Appearance commands only appear once the user starts typing.
+    return [
+      ...moduleFilter(disabledModules).keep(ACTIONS),
+      ...pages,
+      ...(q ? APPEARANCE : []),
+    ].filter(item => item.label.toLowerCase().includes(q));
   }, [query, isAdmin, disabledModules]);
 
   // Keep the highlight inside the list when it shrinks.
   const active = Math.min(activeIndex, Math.max(items.length - 1, 0));
 
-  function go(href: string) {
+  function go(item: Item) {
+    if (item.theme || item.mode) {
+      if (item.theme) setTheme(item.theme);
+      if (item.mode) setMode(item.mode);
+      setOpen(false);
+      return;
+    }
     restoreRef.current = null;
     setOpen(false);
-    router.push(href);
+    if (item.href) router.push(item.href);
   }
 
   function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -169,7 +215,7 @@ export default function CommandPalette({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const item = items[active];
-      if (item) go(item.href);
+      if (item) go(item);
     }
   }
 
@@ -186,10 +232,10 @@ export default function CommandPalette({
       onClick={e => {
         if (e.target === dialogRef.current) setOpen(false);
       }}
-      className="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-lg rounded-xl bg-transparent p-0"
+      className="mx-auto mt-[8dvh] w-[calc(100%-2rem)] max-w-lg rounded-xl bg-transparent p-0 sm:mt-[12dvh]"
     >
       {open && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div className="popover overflow-hidden">
           <div className="flex items-center gap-2 border-b border-slate-200 px-4 dark:border-slate-700">
             <Icon name="search" className="h-4 w-4 shrink-0 text-slate-500" />
             <input
@@ -201,7 +247,7 @@ export default function CommandPalette({
               }}
               onKeyDown={onInputKeyDown}
               placeholder="Jump to a page or action…"
-              className="h-12 w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500 dark:text-slate-100"
+              className="h-12 w-full bg-transparent text-base text-slate-900 sm:text-sm outline-none placeholder:text-slate-500 dark:text-slate-100"
               role="combobox"
               aria-expanded="true"
               aria-controls={listId}
@@ -214,7 +260,7 @@ export default function CommandPalette({
             id={listId}
             role="listbox"
             aria-label="Results"
-            className="max-h-80 overflow-y-auto py-1"
+            className="max-h-[min(20rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain py-1"
           >
             {items.length === 0 && (
               <li className="px-4 py-6 text-center text-sm text-slate-500">
@@ -236,7 +282,7 @@ export default function CommandPalette({
                     role="option"
                     aria-selected={index === active}
                     onMouseMove={() => setActiveIndex(index)}
-                    onClick={() => go(item.href)}
+                    onClick={() => go(item)}
                     className={clsx(
                       "mx-1 flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm",
                       index === active
@@ -260,7 +306,7 @@ export default function CommandPalette({
               );
             })}
           </ul>
-          <p className="flex flex-wrap gap-x-3 border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <p className="hidden flex-wrap gap-x-3 border-t [@media(pointer:fine)]:flex border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
             <span>
               <kbd className="rounded bg-slate-100 px-1 font-sans dark:bg-slate-700">
                 ↑

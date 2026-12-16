@@ -142,7 +142,7 @@ export default function FollowUpPanel({
                 </div>
                 <button
                   type="button"
-                  className="btn-icon-danger h-8 w-8 opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                  className="btn-icon-danger opacity-100 sm:h-8 sm:w-8 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
                   aria-label={`Delete follow-up “${f.note}”`}
                   onClick={() =>
                     act(f.id, deleteFollowUp, { id: f.id, contactId })

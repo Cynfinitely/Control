@@ -161,7 +161,7 @@ export default async function ReligiousPage(props: {
         description="Track daily prayers, qaza, dhikr, Quran khatm, daily readings, and fasting."
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 @2xl:grid-cols-4 sm:gap-4">
         <StatCard
           label="On-time streak"
           value={streak}

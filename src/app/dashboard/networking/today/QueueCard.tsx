@@ -139,7 +139,7 @@ export default function QueueCard(props: Props) {
         {contact.phone && (
           <a
             href={`tel:${contact.phone}`}
-            className="btn-icon h-9 w-9"
+            className="btn-icon sm:h-9 sm:w-9"
             aria-label={`Call ${contact.name}`}
             title={`Call ${contact.phone}`}
           >
@@ -149,7 +149,7 @@ export default function QueueCard(props: Props) {
         {contact.email && (
           <a
             href={`mailto:${contact.email}`}
-            className="btn-icon h-9 w-9"
+            className="btn-icon sm:h-9 sm:w-9"
             aria-label={`Email ${contact.name}`}
             title={contact.email}
           >

@@ -35,7 +35,7 @@ export default function WeekGrid({
   const todayKey = occurrenceDayKey(new Date(), timezone);
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-7 md:gap-2">
+    <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-7 @3xl:gap-2">
       {days.map(day => {
         const key = dayKey(day);
         const dayOccs = occurrences.filter(
@@ -81,7 +81,7 @@ export default function WeekGrid({
               <button
                 type="button"
                 onClick={() => onCreateAt(day)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-brand-700 dark:hover:bg-slate-700"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 sm:h-8 sm:w-8 hover:text-brand-700 dark:hover:bg-slate-700"
                 aria-label={`New event on ${dateLabel}`}
                 title="New event"
               >
@@ -122,7 +122,7 @@ export default function WeekGrid({
                 </button>
               ))}
               {dayOccs.length === 0 && dayRems.length === 0 && (
-                <p className="px-1 text-xs text-slate-500 dark:text-slate-400 md:sr-only">
+                <p className="px-1 text-xs text-slate-500 dark:text-slate-400 @3xl:sr-only">
                   Nothing scheduled
                 </p>
               )}

@@ -42,3 +42,29 @@ export function visibleNavSections(
     .map(section => ({ ...section, items: modules.keep(section.items) }))
     .filter(section => section.items.length > 0);
 }
+
+/** True when `pathname` is `href` or a page below it ("/dashboard" only matches itself). */
+export function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/dashboard") return pathname === "/dashboard";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Modules offered in the mobile bottom bar, in order of preference. */
+const TAB_PREFERENCE: ModuleId[] = [
+  "todos",
+  "calendar",
+  "plan",
+  "journal",
+  "food",
+  "exercise",
+];
+
+/** Home plus the first two preferred modules the user has switched on. */
+export function mobileTabs(disabled: readonly ModuleId[]): NavItem[] {
+  const modules = moduleFilter(disabled);
+  const picks = TAB_PREFERENCE.filter(modules.has)
+    .slice(0, 2)
+    .map(id => MODULES.find(m => m.id === id)!)
+    .map(m => ({ href: m.href, label: m.label, icon: m.icon, module: m.id }));
+  return [HOME, ...picks];
+}

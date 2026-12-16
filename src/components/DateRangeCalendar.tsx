@@ -130,7 +130,7 @@ export default function DateRangeCalendar({
       <div className="mb-2 flex items-center justify-between">
         <button
           type="button"
-          className="btn-icon h-9 w-9"
+          className="btn-icon sm:h-9 sm:w-9"
           aria-label="Previous month"
           onClick={() => setView(v => addMonths(v, -1))}
         >
@@ -144,7 +144,7 @@ export default function DateRangeCalendar({
         </p>
         <button
           type="button"
-          className="btn-icon h-9 w-9"
+          className="btn-icon sm:h-9 sm:w-9"
           aria-label="Next month"
           disabled={nextDisabled}
           onClick={() => setView(v => addMonths(v, 1))}
@@ -156,7 +156,7 @@ export default function DateRangeCalendar({
         {visible.map((month, mi) => (
           <div
             key={month.toISOString()}
-            className={clsx(mi > 0 && "hidden sm:block")}
+            className={clsx(mi > 0 && "hidden lg:block")}
           >
             <p className="mb-2 text-center text-sm font-semibold text-slate-900 dark:text-slate-100">
               {month.toLocaleDateString("en-GB", {
