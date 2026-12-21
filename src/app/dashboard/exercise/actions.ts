@@ -9,6 +9,7 @@ import { revalidateUserCache } from "@/lib/cache";
 import { toDateInputValue } from "@/lib/date";
 import { success, failure, type ActionResult } from "@/lib/action-result";
 import { cleanExerciseName } from "@/lib/exercise/strength";
+import { isSetSide, type SetSide } from "@/lib/exercise/session";
 
 const MAX_DURATION_MIN = 24 * 60;
 const MAX_REPS = 1000;
@@ -78,6 +79,8 @@ export async function startWorkoutFromProgram(
           order: index,
           plannedSets: ex.plannedSets,
           plannedReps: ex.plannedReps,
+          plannedSeconds: ex.plannedSeconds,
+          perSide: ex.perSide,
         })),
       },
     },
@@ -323,6 +326,7 @@ type SetValues = {
   reps: number | null;
   weightKg: number | null;
   durationSec: number | null;
+  side: SetSide | null;
 };
 
 /** Reads and validates reps / weight / time from a set form. */
@@ -352,10 +356,13 @@ function parseSetValues(formData: FormData): SetValues | { error: string } {
   if (durationSec !== null && durationSec > MAX_SET_SEC) {
     return { error: "Time must be under 6 hours." };
   }
+  const sideRaw = str(formData.get("side"));
   return {
     reps,
+    // Bodyweight sets stay without a weight; nothing is assumed.
     weightKg: weightKg === null ? null : Math.round(weightKg * 100) / 100,
     durationSec: durationSec === null ? null : Math.round(durationSec),
+    side: isSetSide(sideRaw) ? sideRaw : null,
   };
 }
 

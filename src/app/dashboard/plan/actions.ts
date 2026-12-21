@@ -9,6 +9,7 @@ import { findOverlappingBlock } from "@/lib/plan/overlap";
 import { parsePlanText } from "@/lib/plan/parse-text";
 import { getDayPlanBlocks } from "@/lib/queries/plan";
 import { ownsLink } from "@/lib/ownership";
+import { isBlockFlex } from "@/lib/plan/modes";
 import { success, failure, type ActionResult } from "@/lib/action-result";
 
 const INVALID_RANGE =
@@ -110,6 +111,8 @@ export async function updatePlanBlock(
   const endTime = str(formData.get("endTime"));
   const kind = str(formData.get("kind")) || "custom";
   const notes = optStr(formData.get("notes"));
+  const flexRaw = str(formData.get("flex"));
+  const flex = isBlockFlex(flexRaw) ? flexRaw : undefined;
 
   if (!id) return failure("Block not found.");
   if (!title) return failure("Give the block a title.");
@@ -129,9 +132,19 @@ export async function updatePlanBlock(
   );
   if (overlap) return failure(overlapMessage(overlap));
 
+  // A manual edit is final: a later mode switch won't restore old times.
   await prisma.planBlock.updateMany({
     where: { id, userId },
-    data: { title, startTime, endTime, kind, notes },
+    data: {
+      title,
+      startTime,
+      endTime,
+      kind,
+      notes,
+      ...(flex ? { flex } : {}),
+      originalStartTime: null,
+      originalEndTime: null,
+    },
   });
   invalidate(userId);
   return success("Block updated");
@@ -387,11 +400,13 @@ export async function savePlanAsTemplate(
     data: blocks.map((b, i) => ({
       templateId: template.id,
       title: b.title,
-      startTime: b.startTime,
-      endTime: b.endTime,
+      // Save the normal-mode times, not a Busy day's shortened ones.
+      startTime: b.originalStartTime ?? b.startTime,
+      endTime: b.originalEndTime ?? b.endTime,
       kind: b.kind,
       linkType: b.linkType,
       color: b.color,
+      flex: b.flex,
       sortOrder: i,
     })),
   });
@@ -437,6 +452,7 @@ export async function applyPlanTemplate(
       status: "planned",
       linkType: b.linkType,
       color: b.color,
+      flex: b.flex,
       sortOrder: i,
     })),
   });

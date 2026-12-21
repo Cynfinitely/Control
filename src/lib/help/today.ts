@@ -42,7 +42,7 @@ export const todayHelp = {
       "When a day's layout works well, save it as a template so you can reuse it.",
     ],
     capabilities: [
-      "Add, edit and delete blocks. A block has a title, start and end time, a kind (custom, todo, meal, prayer, workout, follow-up or break) and optional notes.",
+      "Add, edit and delete blocks. A block has a title, start and end time, a kind (custom, todo, meal, prayer, workout, follow-up, break or content) and optional notes.",
       "Mark a block done or skipped. Marking a block that is linked to a todo or a follow-up as done also completes that item.",
       'Overlap protection: a new block cannot overlap an existing one, and the page shows "Overlaps detected" if older blocks clash.',
       '"Smart suggestions" proposes blocks from your open todos, planned meals, daily prayers and a workout, depending on which modules you use. Add a suggestion or dismiss it.',
@@ -50,12 +50,16 @@ export const todayHelp = {
       "Templates: save the current day as a named template, optionally as the default for a weekday, then apply it to any day (adding to the day or replacing it) or delete it.",
       '"Import from text": paste lines such as "09:00 Deep work", check the preview, then merge with the day or replace it.',
       "On today's plan a line shows the current time and late blocks are flagged.",
-      'An empty day that has a default template for its weekday offers "Apply template" straight away.',
+      'An empty day that has a template for it in the weekly schedule (or an older weekday default) offers "Apply template" straight away.',
+      'Weekly schedule: assign a template to several weekdays, add date or range overrides (another template or a day off for leave), preview the next 14 days with conflicts, and optionally fill empty days automatically in your timezone. "Clear day" empties a day so it is never refilled.',
+      "Day modes: Normal, Busy (shortens flexible blocks) or Recovery (workouts and content production become optional), with a preview first. Fixed commitments are never changed, your template stays as it is, and nothing moves to tomorrow.",
+      "A workout block shows the program your A/B rotation schedules that day and opens it; finishing the workout marks the block done.",
     ],
     tips: [
       "A block can be at most 12 hours long and must end after it starts.",
       "When you merge imported text, lines that clash with existing blocks are skipped and reported.",
       "The plan is separate from the Calendar module: calendar events do not appear as blocks.",
+      "Mark a block as a fixed commitment in its edit form to protect it from Busy and Recovery modes.",
     ],
   },
 

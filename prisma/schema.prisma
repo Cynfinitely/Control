@@ -27,6 +27,12 @@ model User {
   disabledModules String    @default("")
   /// True until a newly created account has been through first-run setup.
   needsOnboarding Boolean   @default(false)
+  /// Opt-in: fill empty days from the weekly template schedule (see src/lib/plan/materialize.ts).
+  planAutoApply   Boolean   @default(false)
+  /// YouTube: target subscriber count shown as progress (null = no goal).
+  subscriberGoal  Int?
+  /// Local time ("HH:mm") of the optional Sunday weekly-review prompt; null = off.
+  reviewPromptTime String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -44,6 +50,7 @@ model User {
   weatherPreference  WeatherPreference?
   workouts           Workout[]
   workoutPrograms    WorkoutProgram[]
+  workoutRotation    WorkoutRotation?
   bodyWeightLogs     BodyWeightLog[]
   bodyMeasurements   BodyMeasurement[]
   bodyProfile        BodyProfile?
@@ -77,6 +84,9 @@ model User {
   planBlocks           PlanBlock[]
   planTemplates        PlanTemplate[]
   planSuggestionDismissals PlanSuggestionDismissal[]
+  planTemplateSchedules    PlanTemplateSchedule[]
+  planDateOverrides        PlanDateOverride[]
+  planDayStates            PlanDayState[]
   inspirations         Inspiration[]
   principles           Principle[]
   principleReviews     PrincipleReview[]
@@ -87,6 +97,13 @@ model User {
   reminders            Reminder[]
   notifications        Notification[]
   weeklyReviews        WeeklyReview[]
+  habits               Habit[]
+  habitEntries         HabitEntry[]
+  videos               Video[]
+  productionLogs       ProductionLog[]
+  channelSnapshots     ChannelSnapshot[]
+  reminderConfig       ReminderConfig?
+  reminderDeliveries   ReminderDelivery[]
 }
 
 model VerificationToken {
@@ -451,6 +468,10 @@ model Workout {
   /// Program this session was started from (null for ad-hoc workouts)
   programId    String?
   program      WorkoutProgram?   @relation(fields: [programId], references: [id], onDelete: SetNull)
+  /// Plan block this session fulfils; unique so a block is completed by one workout only.
+  planBlockId  String?           @unique
+  /// Set once when the session is finished (also when ended after one round).
+  finishedAt   DateTime?
   deletedAt    DateTime?
   createdAt    DateTime          @default(now())
 
@@ -477,6 +498,24 @@ model WorkoutProgram {
   @@index([userId, archivedAt])
 }
 
+/// Alternating A/B schedule: program A and B on fixed weekdays, counted from an anchor week.
+model WorkoutRotation {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  programAId   String
+  programBId   String
+  /// Comma-separated weekdays, 0=Sun..6=Sat, e.g. "1,3,5".
+  weekdays     String
+  /// Any local date in the week whose first session is A (YYYY-MM-DD).
+  anchorDate   String
+  warmupMin    Int      @default(5)
+  workMin      Int      @default(30)
+  cooldownMin  Int      @default(5)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model WorkoutProgramExercise {
   id          String         @id @default(cuid())
   programId   String
@@ -484,6 +523,10 @@ model WorkoutProgramExercise {
   name        String
   plannedSets Int
   plannedReps Int?
+  /// Timed holds, e.g. 20 s. Combined with perSide: 20 s per hand.
+  plannedSeconds Int?
+  /// Reps or seconds are per side (per arm / leg / hand).
+  perSide     Boolean        @default(false)
   order       Int            @default(0)
 
   @@index([programId])
@@ -498,6 +541,8 @@ model WorkoutExercise {
   /// Targets copied from the program when the session was started from one
   plannedSets Int?
   plannedReps Int?
+  plannedSeconds Int?
+  perSide     Boolean       @default(false)
 
   sets ExerciseSet[]
 
@@ -511,6 +556,8 @@ model ExerciseSet {
   reps              Int?
   weightKg          Float?
   durationSec       Int?
+  /// left | right for per-side exercises; null otherwise.
+  side              String?
   notes             String?
   order             Int             @default(0)
 
@@ -1017,6 +1064,13 @@ model PlanBlock {
   color     String?
   notes     String?
   sortOrder Int       @default(0)
+  /// auto (decided by kind) | fixed (never changed by a day mode) | flexible
+  flex              String  @default("auto")
+  /// Set by Recovery mode: the block may be dropped and gets no reminder.
+  optional          Boolean @default(false)
+  /// Times before a day mode shortened the block; null when untouched or edited by hand.
+  originalStartTime String?
+  originalEndTime   String?
   deletedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1033,6 +1087,8 @@ model PlanTemplate {
   dayOfWeek Int? // 0=Sun..6=Sat, null = generic
   isDefault Boolean             @default(false)
   blocks    PlanTemplateBlock[]
+  schedules PlanTemplateSchedule[]
+  overrides PlanDateOverride[]
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 
@@ -1050,8 +1106,57 @@ model PlanTemplateBlock {
   linkType   String?
   color      String?
   sortOrder  Int          @default(0)
+  flex       String       @default("auto") // auto | fixed | flexible
 
   @@index([templateId])
+}
+
+/// Weekly routine: which template fills each local weekday (one per weekday).
+model PlanTemplateSchedule {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId String
+  template   PlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  weekday    Int // 0=Sun..6=Sat
+  createdAt  DateTime     @default(now())
+
+  @@unique([userId, weekday])
+  @@index([templateId])
+}
+
+/// Date or inclusive date range that beats the weekly schedule: another template, or a day off.
+model PlanDateOverride {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startDate  String // YYYY-MM-DD (local date)
+  endDate    String // YYYY-MM-DD, inclusive
+  /// Null with dayOff=false means the template was deleted; treated as a conflict.
+  templateId String?
+  template   PlanTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  dayOff     Boolean       @default(false)
+  label      String?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, startDate, endDate])
+}
+
+/// Per-day plan state: whether the day was auto-filled or cleared, and its mode.
+model PlanDayState {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey        String // YYYY-MM-DD (local date)
+  materializedAt DateTime?
+  templateId     String?
+  /// Set when the user deliberately emptied the day; it is then never refilled.
+  clearedAt      DateTime?
+  mode           String    @default("normal") // normal | busy | recovery
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, dateKey])
 }
 
 model PlanSuggestionDismissal {
@@ -1168,10 +1273,160 @@ model WeeklyReview {
   weekKey        String // period key, e.g. "2026-W40"
   completedSteps String    @default("") // comma-separated step ids
   notes          String?
+  /// Private reflection as JSON: { worship, service, work, family }.
+  reflection     String?
+  /// The one adjustment to carry into next week.
+  nextAdjustment String?
   completedAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   @@unique([userId, weekKey])
   @@index([userId, completedAt])
+}
+
+// ----------------------------------------------------------------------------
+// Habits
+// ----------------------------------------------------------------------------
+
+model Habit {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int          @default(0)
+  /// null = answered by hand; "exercise" | "prayer" = read from that module (no second entry).
+  source     String?
+  archivedAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  entries HabitEntry[]
+
+  @@index([userId, archivedAt])
+}
+
+/// One explicit answer per habit and local date. No row = unlogged.
+model HabitEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  dateKey   String // YYYY-MM-DD (local date)
+  value     String // yes | no
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([habitId, dateKey])
+  @@index([userId, dateKey])
+}
+
+// ----------------------------------------------------------------------------
+// YouTube production
+// ----------------------------------------------------------------------------
+
+model Video {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  /// Optional game or series the video belongs to.
+  series        String?
+  format        String    @default("long") // long | short | live | other
+  stage         String    @default("idea") // idea | recording | editing | published
+  url           String?
+  /// Local publication date (YYYY-MM-DD); set when published.
+  publishedDate String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  logs ProductionLog[]
+
+  @@index([userId, stage])
+  @@index([userId, publishedDate])
+}
+
+/// Actual time spent on production, optionally for a video and a plan block.
+model ProductionLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId     String?
+  video       Video?   @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  planBlockId String?
+  kind        String // recording | editing | community
+  minutes     Int
+  dateKey     String // YYYY-MM-DD (local date)
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, dateKey])
+  @@index([videoId])
+}
+
+/// Manual channel snapshot. Watch hours are a rolling window and are never summed.
+model ChannelSnapshot {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey     String // YYYY-MM-DD (local date)
+  subscribers Int
+  watchHours  Float?
+  /// Length of the rolling window the watch hours cover, e.g. 28 or 365 days.
+  windowDays  Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, dateKey])
+}
+
+// ----------------------------------------------------------------------------
+// Plan-aware reminder messages
+// ----------------------------------------------------------------------------
+
+/// What the daily plan reminders say and when (local times). Delivery is separate.
+model ReminderConfig {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  morningTime      String   @default("06:00")
+  afternoonTime    String   @default("16:30")
+  nightTime        String   @default("22:30")
+  sundayReviewTime String   @default("20:30")
+  /// private (default): times and counts only | titles: include block titles.
+  privacy          String   @default("private")
+  /// Send nothing when nothing remains, instead of an "all clear" message.
+  quietWhenEmpty   Boolean  @default(true)
+  /// Discord delivery is opt-in and off until the user enables it.
+  discordEnabled     Boolean   @default(false)
+  discordPausedAt    DateTime?
+  /// Webhook URL encrypted with AES-256-GCM (key derived from NEXTAUTH_SECRET). Never sent to the browser.
+  discordWebhookEnc  String?
+  /// Non-secret hint for the UI, e.g. "…5678" (end of the webhook id).
+  discordWebhookHint String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+/// One row per user, local date and slot: the claim that makes delivery at-most-once.
+model ReminderDelivery {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey       String // YYYY-MM-DD (local date)
+  slot          String // morning | afternoon | night | sundayReview
+  /// claimed | sent | skipped | retry | failed | ambiguous
+  status        String
+  attempts      Int       @default(0)
+  /// Short redacted reason (e.g. "HTTP 404", "timeout"); never a URL or message body.
+  lastError     String?
+  nextAttemptAt DateTime?
+  claimedAt     DateTime  @default(now())
+  sentAt        DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, dateKey, slot])
+  @@index([userId, claimedAt])
+  @@index([status, nextAttemptAt])
 }

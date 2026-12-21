@@ -89,6 +89,15 @@ export const MODULES = [
       "Workout programs, gym sets, runs and walks, body weight and measurements.",
   },
   {
+    id: "habits",
+    section: "Track",
+    label: "Habits",
+    icon: "flame",
+    href: "/dashboard/habits",
+    description:
+      "Daily yes / no habits with honest weekly counts, including unlogged days.",
+  },
+  {
     id: "religious",
     section: "Track",
     label: "Religious",
@@ -132,6 +141,15 @@ export const MODULES = [
     href: "/dashboard/networking",
     description:
       "People you want to stay in touch with, a log of interactions and insights.",
+  },
+  {
+    id: "youtube",
+    section: "Grow",
+    label: "YouTube",
+    icon: "play",
+    href: "/dashboard/youtube",
+    description:
+      "Videos from idea to published, planned vs actual production time and channel progress.",
   },
   {
     id: "principles",

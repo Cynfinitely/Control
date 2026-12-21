@@ -29,39 +29,97 @@ type SetLike = {
   reps: number | null;
   weightKg: number | null;
   durationSec: number | null;
+  side?: string | null;
 };
+
+export type SetSide = "left" | "right";
+
+export function isSetSide(value: unknown): value is SetSide {
+  return value === "left" || value === "right";
+}
 
 export type SetPrefill = {
   reps: string;
   weightKg: string;
   durationSec: string;
+  /** Per-side exercises only: the side still owed in the current set. */
+  side?: SetSide;
 };
 
 /**
  * Default values for the next set: repeat the previous set when there is one,
- * otherwise fall back to the planned reps copied from the program.
+ * otherwise fall back to the planned reps or seconds copied from the program.
+ * Weight is only ever repeated from a logged set, never assumed.
  */
 export function nextSetPrefill(
   sets: readonly SetLike[],
-  plannedReps: number | null | undefined
+  plannedReps: number | null | undefined,
+  plannedSeconds?: number | null,
+  perSide = false
 ): SetPrefill {
   const last = sets[sets.length - 1];
   const reps = last?.reps ?? plannedReps ?? null;
-  return {
+  const seconds = last?.durationSec ?? plannedSeconds ?? null;
+  const prefill: SetPrefill = {
     reps: reps != null ? String(reps) : "",
     weightKg: last?.weightKg != null ? String(last.weightKg) : "",
-    durationSec: last?.durationSec != null ? String(last.durationSec) : "",
+    durationSec: seconds != null ? String(seconds) : "",
   };
+  if (perSide) prefill.side = last?.side === "left" ? "right" : "left";
+  return prefill;
 }
 
-/** "3 × 10" or "3 sets"; null when nothing was planned. */
+/** "3 × 10", "3 × 20 s per side" or "3 sets"; null when nothing was planned. */
 export function formatPlan(
   plannedSets: number | null | undefined,
-  plannedReps: number | null | undefined
+  plannedReps: number | null | undefined,
+  plannedSeconds?: number | null,
+  perSide = false
 ): string | null {
-  if (!plannedSets) return plannedReps ? `${plannedReps} reps` : null;
-  if (plannedReps) return `${plannedSets} × ${plannedReps}`;
+  const unit = [
+    plannedReps ? String(plannedReps) : null,
+    plannedSeconds ? `${plannedSeconds} s` : null,
+  ]
+    .filter(Boolean)
+    .join(" / ");
+  const suffix = perSide ? " per side" : "";
+  if (!plannedSets)
+    return unit
+      ? `${unit}${unit === String(plannedReps) ? " reps" : ""}${suffix}`
+      : null;
+  if (unit) return `${plannedSets} × ${unit}${suffix}`;
   return plannedSets === 1 ? "1 set" : `${plannedSets} sets`;
+}
+
+/**
+ * Completed sets. For per-side work a set counts once both sides are logged;
+ * a set logged without a side counts on its own.
+ */
+export function completedSets(
+  sets: readonly Pick<SetLike, "side">[],
+  perSide = false
+): number {
+  if (!perSide) return sets.length;
+  let left = 0;
+  let right = 0;
+  let both = 0;
+  for (const s of sets) {
+    if (s.side === "left") left++;
+    else if (s.side === "right") right++;
+    else both++;
+  }
+  return both + Math.min(left, right);
+}
+
+/** Rounds finished: every exercise has at least this many completed sets. */
+export function completedRounds(
+  exercises: readonly {
+    sets: readonly Pick<SetLike, "side">[];
+    perSide: boolean;
+  }[]
+): number {
+  if (exercises.length === 0) return 0;
+  return Math.min(...exercises.map(e => completedSets(e.sets, e.perSide)));
 }
 
 export type SetProgress = {

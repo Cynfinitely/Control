@@ -7,6 +7,7 @@ import { growHelp } from "./grow";
 import { valuesHelp } from "./values";
 import { reflectHelp } from "./reflect";
 import { accountHelp } from "./account";
+import { routinesHelp } from "./routines";
 
 /**
  * Every page guide, keyed by page and, for pages with tabs, by tab
@@ -22,6 +23,7 @@ export const HELP = {
   ...valuesHelp,
   ...reflectHelp,
   ...accountHelp,
+  ...routinesHelp,
 } satisfies Record<string, HelpEntry>;
 
 export type HelpKey = keyof typeof HELP;

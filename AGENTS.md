@@ -43,3 +43,13 @@ Shared project knowledge for AI assistants. Commit this file.
 - **Old history:** commits before dev-standards adoption contain AI `Co-Authored-By` trailers. Leave them; the gate only checks new commits.
 
 - **Run the app:** `npm run dev`, then open http://localhost:3000 (configure `.env` as described in `README.md` first).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

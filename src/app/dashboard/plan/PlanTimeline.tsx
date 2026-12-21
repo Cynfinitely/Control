@@ -42,11 +42,16 @@ import {
   deletePlanBlock,
   updatePlanBlock,
 } from "./actions";
+import { startPlannedWorkout } from "../exercise/rotation-actions";
+
+/** The A/B program the rotation schedules on this day, shown on workout blocks. */
+export type PlannedWorkoutLabel = { slot: "A" | "B"; programName: string };
 
 type Props = {
   initialBlocks: PlanBlockItem[];
   isToday: boolean;
   showCurrentTimeLine?: boolean;
+  plannedWorkout?: PlannedWorkoutLabel | null;
 };
 
 type OptimisticAction =
@@ -120,7 +125,9 @@ function BlockRow({
   onSkip,
   onDelete,
   pending,
+  plannedWorkout,
 }: {
+  plannedWorkout?: PlannedWorkoutLabel | null;
   block: PlanBlockItem;
   isToday: boolean;
   hasOverlap: boolean;
@@ -179,6 +186,12 @@ function BlockRow({
             <span className="badge-muted">{kindLabel}</span>
             {active && <span className="badge-brand">Now</span>}
             {isSkipped && <span className="badge-muted">Skipped</span>}
+            {block.flex === "fixed" && (
+              <span className="badge-muted">Fixed</span>
+            )}
+            {block.optional && block.status === "planned" && (
+              <span className="badge-muted">Optional today</span>
+            )}
             {overdue && <span className="badge-danger">Running behind</span>}
             {hasOverlap && (
               <span className="badge-danger">
@@ -189,8 +202,30 @@ function BlockRow({
           </div>
           <p className="mt-0.5 text-sm tabular-nums">
             {block.startTime} – {block.endTime}
+            {block.originalEndTime && (
+              <span className="ml-2 text-xs text-muted">
+                (shortened from {block.originalStartTime}–
+                {block.originalEndTime})
+              </span>
+            )}
           </p>
           {block.notes && <p className="mt-1 text-sm">{block.notes}</p>}
+          {block.kind === "workout" &&
+            plannedWorkout &&
+            block.status === "planned" &&
+            modules.has("exercise") && (
+              <ActionForm action={startPlannedWorkout} className="mt-1">
+                <input type="hidden" name="blockId" value={block.id} />
+                <SubmitButton
+                  className="btn-ghost btn-sm min-h-[40px]"
+                  pendingLabel="Opening…"
+                >
+                  <Icon name="play" className="h-3.5 w-3.5" />
+                  {block.optional ? "Optional: " : "Start "}
+                  {plannedWorkout.slot} · {plannedWorkout.programName}
+                </SubmitButton>
+              </ActionForm>
+            )}
           {moduleLink && (
             <Link
               href={moduleLink}
@@ -298,6 +333,21 @@ function BlockRow({
             </select>
           </div>
           <div>
+            <label htmlFor={`${formId}-flex`} className="label">
+              In Busy / Recovery mode
+            </label>
+            <select
+              id={`${formId}-flex`}
+              name="flex"
+              className="input"
+              defaultValue={block.flex}
+            >
+              <option value="auto">Decide by kind</option>
+              <option value="fixed">Fixed commitment (never change)</option>
+              <option value="flexible">Flexible (may be shortened)</option>
+            </select>
+          </div>
+          <div>
             <label htmlFor={`${formId}-notes`} className="label">
               Notes
             </label>
@@ -331,6 +381,7 @@ export default function PlanTimeline({
   initialBlocks,
   isToday,
   showCurrentTimeLine,
+  plannedWorkout,
 }: Props) {
   const [pending, startTransition] = useTransition();
   const [blocks, setOptimistic] = useOptimistic(initialBlocks, applyOptimistic);
@@ -405,6 +456,7 @@ export default function PlanTimeline({
           <BlockRow
             block={block}
             isToday={isToday}
+            plannedWorkout={plannedWorkout}
             hasOverlap={overlapIds.has(block.id)}
             pending={pending}
             onToggle={id => run({ type: "toggle", id }, togglePlanBlockStatus)}

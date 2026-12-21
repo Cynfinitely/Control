@@ -12,6 +12,10 @@ import FocusTarget from "@/components/FocusTarget";
 import StatCard, { type StatDelta } from "@/components/StatCard";
 import LogActivityCard from "../LogActivityCard";
 import ProgramsSection from "../ProgramsSection";
+import RotationCard from "../RotationCard";
+import { getRotation } from "@/lib/exercise/planned-session";
+import { parseWeekdays } from "@/lib/exercise/rotation";
+import { getUserTodayKey } from "@/lib/user-zone";
 import WorkoutRow from "../WorkoutRow";
 
 const TREND_WEEKS = 8;
@@ -36,33 +40,36 @@ export default async function OverviewTab({
 }) {
   const now = new Date();
   const since = addDays(startOfWeek(now), -7 * (TREND_WEEKS - 1));
-  const [recentLite, recent, programs, latestWeight] = await Promise.all([
-    prisma.workout.findMany({
-      where: { userId, deletedAt: null, date: { gte: since } },
-      select: {
-        date: true,
-        durationMin: true,
-        distanceM: true,
-        activityType: true,
-      },
-    }),
-    prisma.workout.findMany({
-      where: { userId, deletedAt: null },
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-      include: { _count: { select: { exercises: true } } },
-      take: 6,
-    }),
-    prisma.workoutProgram.findMany({
-      where: { userId },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      include: { exercises: { orderBy: { order: "asc" } } },
-    }),
-    prisma.bodyWeightLog.findFirst({
-      where: { userId },
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-      select: { weightKg: true, date: true },
-    }),
-  ]);
+  const [recentLite, recent, programs, latestWeight, rotation, todayKey] =
+    await Promise.all([
+      prisma.workout.findMany({
+        where: { userId, deletedAt: null, date: { gte: since } },
+        select: {
+          date: true,
+          durationMin: true,
+          distanceM: true,
+          activityType: true,
+        },
+      }),
+      prisma.workout.findMany({
+        where: { userId, deletedAt: null },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        include: { _count: { select: { exercises: true } } },
+        take: 6,
+      }),
+      prisma.workoutProgram.findMany({
+        where: { userId },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        include: { exercises: { orderBy: { order: "asc" } } },
+      }),
+      prisma.bodyWeightLog.findFirst({
+        where: { userId },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        select: { weightKg: true, date: true },
+      }),
+      getRotation(userId),
+      getUserTodayKey(userId),
+    ]);
 
   const weeks = weeklyBuckets(recentLite, now, TREND_WEEKS);
   const thisWeek = weeks[weeks.length - 1];
@@ -161,6 +168,31 @@ export default async function OverviewTab({
       </div>
 
       <ProgramsSection programs={programs} todayValue={todayValue} />
+
+      <section aria-labelledby="rotation-title">
+        <h2 id="rotation-title" className="section-title mb-3">
+          A/B rotation
+        </h2>
+        <RotationCard
+          todayKey={todayKey}
+          programs={programs
+            .filter(p => !p.archivedAt)
+            .map(p => ({ id: p.id, name: p.name }))}
+          rotation={
+            rotation
+              ? {
+                  programAId: rotation.programAId,
+                  programBId: rotation.programBId,
+                  weekdays: parseWeekdays(rotation.weekdays),
+                  anchorDate: rotation.anchorDate,
+                  warmupMin: rotation.warmupMin,
+                  workMin: rotation.workMin,
+                  cooldownMin: rotation.cooldownMin,
+                }
+              : null
+          }
+        />
+      </section>
     </div>
   );
 }

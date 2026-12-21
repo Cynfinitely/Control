@@ -1,7 +1,14 @@
 import type { ModuleId } from "@/lib/modules";
 
 export type PlanKind =
-  "custom" | "todo" | "meal" | "prayer" | "workout" | "followup" | "break";
+  | "custom"
+  | "todo"
+  | "meal"
+  | "prayer"
+  | "workout"
+  | "followup"
+  | "break"
+  | "content";
 
 export const PLAN_KIND_LABELS: Record<PlanKind, string> = {
   custom: "Custom",
@@ -11,6 +18,7 @@ export const PLAN_KIND_LABELS: Record<PlanKind, string> = {
   workout: "Workout",
   followup: "Follow-up",
   break: "Break",
+  content: "Content",
 };
 
 export const PLAN_KIND_COLORS: Record<PlanKind, string> = {
@@ -26,6 +34,8 @@ export const PLAN_KIND_COLORS: Record<PlanKind, string> = {
     "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200",
   break:
     "bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-400",
+  content:
+    "bg-rose-50 border-rose-300 text-rose-900 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-200",
 };
 
 export const PLAN_KIND_LINKS: Partial<Record<PlanKind, string>> = {
@@ -34,6 +44,7 @@ export const PLAN_KIND_LINKS: Partial<Record<PlanKind, string>> = {
   prayer: "/dashboard/religious",
   workout: "/dashboard/exercise",
   followup: "/dashboard/networking",
+  content: "/dashboard/youtube",
 };
 
 /** The module a block kind draws from; suggestions and links are hidden when it is switched off. */
@@ -43,6 +54,7 @@ export const PLAN_KIND_MODULES: Partial<Record<PlanKind, ModuleId>> = {
   prayer: "religious",
   workout: "exercise",
   followup: "networking",
+  content: "youtube",
 };
 
 export function kindColor(kind: string, customColor?: string | null): string {

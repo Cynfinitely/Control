@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { addDays, toDateInputValue } from "@/lib/date";
-import { getPeriodKey } from "@/lib/period";
 import {
   formatLongDateInZone,
   greetingForHour,
@@ -31,6 +29,18 @@ import HomeTodosCard from "@/components/HomeTodosCard";
 import HomeWeatherCard from "@/components/HomeWeatherCard";
 import PlanPreview from "./plan/PlanPreview";
 import HomeQuickActions from "./HomeQuickActions";
+import DayModeSwitcher from "./plan/DayModeSwitcher";
+import AutoMaterialize from "./plan/AutoMaterialize";
+import { getDayMode } from "@/lib/plan/effective";
+import { getPlanSchedule } from "@/lib/queries/plan-schedule";
+import {
+  addDaysToKey,
+  isoWeekKey,
+  localDateKey,
+  mondayOf,
+} from "@/lib/local-date";
+import { getHabitGrid } from "@/lib/queries/habits";
+import HomeHabitsCard from "@/components/HomeHabitsCard";
 
 export const metadata = { title: "Today" };
 
@@ -62,9 +72,10 @@ export default async function DashboardHome() {
     select: { name: true, timezone: true, createdAt: true },
   });
   const now = new Date();
-  const todayKey = toDateInputValue(now);
-  const thisWeekKey = getPeriodKey("weekly", now);
-  const lastWeekKey = getPeriodKey("weekly", addDays(now, -7));
+  // The account's local date, so Today flips at the user's midnight.
+  const todayKey = localDateKey(now, user.timezone);
+  const thisWeekKey = isoWeekKey(todayKey);
+  const lastWeekKey = isoWeekKey(addDaysToKey(todayKey, -7));
 
   // Modules the user switched off are neither queried nor shown.
   const disabledModules = await getDisabledModules(sessionUser.id);
@@ -80,6 +91,9 @@ export default async function DashboardHome() {
     todayTodos,
     reviews,
     weather,
+    dayMode,
+    planSchedule,
+    habits,
   ] = await Promise.all([
     modules.has("plan") ? getPlanPreviewBlocks(sessionUser.id, todayKey) : null,
     modules.has("plan") ? getPlanDayStats(sessionUser.id, todayKey, now) : null,
@@ -93,6 +107,11 @@ export default async function DashboardHome() {
       ? getRecentWeeklyReviews(sessionUser.id, [thisWeekKey, lastWeekKey])
       : [],
     modules.has("weather") ? getUserWeather(sessionUser.id) : null,
+    modules.has("plan") ? getDayMode(sessionUser.id, todayKey) : null,
+    modules.has("plan") ? getPlanSchedule(sessionUser.id) : null,
+    modules.has("habits")
+      ? getHabitGrid(sessionUser.id, mondayOf(todayKey), todayKey)
+      : null,
   ]);
 
   const thisWeekReview = reviews.find(r => r.weekKey === thisWeekKey);
@@ -224,7 +243,9 @@ export default async function DashboardHome() {
     },
   ]);
 
-  const showMainColumn = Boolean(todayTodos || (planPreview && planStats));
+  const showMainColumn = Boolean(
+    todayTodos || (planPreview && planStats) || habits
+  );
   const showGlance = Boolean(weather) || cards.length > 0;
 
   const displayName = user.name ?? "there";
@@ -321,6 +342,7 @@ export default async function DashboardHome() {
         >
           {showMainColumn && (
             <div className="min-w-0 lg:col-span-2">
+              {habits && <HomeHabitsCard habits={habits} todayKey={todayKey} />}
               {todayTodos && (
                 <HomeTodosCard
                   todos={todayTodos}
@@ -335,6 +357,15 @@ export default async function DashboardHome() {
                   currentBlockId={planPreview.currentBlockId}
                   isToday
                 />
+              )}
+              {dayMode && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-muted">Today&apos;s mode</span>
+                  <DayModeSwitcher dateKey={todayKey} mode={dayMode} compact />
+                </div>
+              )}
+              {planSchedule?.autoApply && planStats?.totalBlocks === 0 && (
+                <AutoMaterialize dateKey={todayKey} />
               )}
             </div>
           )}

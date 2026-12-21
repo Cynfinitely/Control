@@ -122,6 +122,8 @@ export default async function WorkoutProgramDetail(props: {
               name={ex.name}
               plannedSets={ex.plannedSets}
               plannedReps={ex.plannedReps}
+              plannedSeconds={ex.plannedSeconds}
+              perSide={ex.perSide}
               isFirst={index === 0}
               isLast={index === program.exercises.length - 1}
             />
@@ -137,7 +139,7 @@ export default async function WorkoutProgramDetail(props: {
           className="grid grid-cols-2 gap-3 @3xl:grid-cols-12 @3xl:items-end"
         >
           <input type="hidden" name="programId" value={program.id} />
-          <div className="col-span-2 @3xl:col-span-5">
+          <div className="col-span-2 @3xl:col-span-4">
             <label className="label" htmlFor="add-ex-name">
               Add exercise
             </label>
@@ -176,7 +178,31 @@ export default async function WorkoutProgramDetail(props: {
               className="input"
             />
           </div>
-          <div className="col-span-2 @3xl:col-span-3">
+          <div className="@3xl:col-span-2">
+            <label className="label" htmlFor="add-ex-secs">
+              Seconds <span className="font-normal text-muted">(timed)</span>
+            </label>
+            <input
+              id="add-ex-secs"
+              name="plannedSeconds"
+              type="number"
+              min={1}
+              max={3600}
+              inputMode="numeric"
+              className="input"
+              placeholder="e.g. 20"
+            />
+          </div>
+          <label className="flex min-h-[44px] items-center gap-2 text-sm @3xl:col-span-2">
+            <input
+              type="checkbox"
+              name="perSide"
+              value="true"
+              className="h-4 w-4"
+            />
+            Per side (arm / leg / hand)
+          </label>
+          <div className="col-span-2 @3xl:col-span-12">
             <SubmitButton className="btn-primary touch-target w-full">
               Add
             </SubmitButton>

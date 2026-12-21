@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getUserId, str } from "@/lib/actions";
-import { isValidTimezone } from "@/lib/timezones";
+import { isValidIanaZone } from "@/lib/local-date";
 import { revalidateUserCache } from "@/lib/cache";
 import { failure, success, type ActionResult } from "@/lib/action-result";
 import { searchLocations, type LocationResult } from "@/lib/weather/client";
@@ -54,7 +54,7 @@ export async function updateProfile(
   }
 
   const { name, timezone } = parsed.data;
-  if (!isValidTimezone(timezone)) {
+  if (!isValidIanaZone(timezone)) {
     return { error: "Invalid timezone." };
   }
 

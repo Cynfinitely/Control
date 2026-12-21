@@ -26,6 +26,31 @@ export const accountHelp = {
     ],
   },
 
+  "settings:reminders": {
+    title: "Settings: Reminders",
+    purpose:
+      "Reminders turns your live daily plan into short Turkish messages for the morning, afternoon and night, plus a Sunday review prompt. This page sets when they go out and what they may contain, and previews them.",
+    steps: [
+      "Set the morning, afternoon, night and Sunday review times in your own timezone.",
+      "Choose whether messages show only times and counts (the private default) or also block titles.",
+      "Decide whether to stay quiet when nothing remains.",
+      "Check the preview, then connect a delivery channel such as Discord below when you are ready.",
+    ],
+    capabilities: [
+      "Morning: your next priority and planned workout. Afternoon: what is left for the evening. Night: only what is still unlogged, including unanswered habits.",
+      "Messages are built right before sending from the latest plan, mode and statuses, the same way Today reads the day.",
+      "Done, skipped, deleted and superseded blocks are never prompted; a logged workout silences the workout prompt; Recovery mode silences optional blocks.",
+      "A direct link to the day's plan, a safe message for an empty day, and an optional quiet mode.",
+      "Discord delivery: connect a channel webhook, send a test, switch it on, pause, resume or disconnect, and see the last delivery outcomes. It is off by default.",
+    ],
+    tips: [
+      "Nothing assumes a fixed weekday event or holiday: if you cancel a block, it simply isn't mentioned.",
+      "Private mode keeps titles and notes inside Control.",
+      "Each reminder is sent at most once. If Discord doesn't answer in time it is marked as unknown and not sent again, so you never get duplicates.",
+    ],
+    related: [{ label: "Settings", href: "/dashboard/settings" }],
+  },
+
   admin: {
     title: "Admin",
     purpose:
