@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { addDays } from "@/lib/date";
-import { getPeriodKey } from "@/lib/period";
 import {
   formatLongDateInZone,
   greetingForHour,
@@ -35,7 +33,12 @@ import DayModeSwitcher from "./plan/DayModeSwitcher";
 import AutoMaterialize from "./plan/AutoMaterialize";
 import { getDayMode } from "@/lib/plan/effective";
 import { getPlanSchedule } from "@/lib/queries/plan-schedule";
-import { localDateKey, mondayOf } from "@/lib/local-date";
+import {
+  addDaysToKey,
+  isoWeekKey,
+  localDateKey,
+  mondayOf,
+} from "@/lib/local-date";
 import { getHabitGrid } from "@/lib/queries/habits";
 import HomeHabitsCard from "@/components/HomeHabitsCard";
 
@@ -71,8 +74,8 @@ export default async function DashboardHome() {
   const now = new Date();
   // The account's local date, so Today flips at the user's midnight.
   const todayKey = localDateKey(now, user.timezone);
-  const thisWeekKey = getPeriodKey("weekly", now);
-  const lastWeekKey = getPeriodKey("weekly", addDays(now, -7));
+  const thisWeekKey = isoWeekKey(todayKey);
+  const lastWeekKey = isoWeekKey(addDaysToKey(todayKey, -7));
 
   // Modules the user switched off are neither queried nor shown.
   const disabledModules = await getDisabledModules(sessionUser.id);

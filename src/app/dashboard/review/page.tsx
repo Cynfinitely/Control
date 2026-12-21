@@ -2,7 +2,6 @@ import Link from "next/link";
 import clsx from "clsx";
 import { prisma } from "@/lib/db";
 import { requireModule } from "@/lib/session";
-import { getPeriodKey } from "@/lib/period";
 import {
   startOfWeek,
   addDays,
@@ -32,6 +31,20 @@ import GoalList from "../goals/GoalList";
 import ReviewStepCheck from "./ReviewStepCheck";
 import ReviewNotes from "./ReviewNotes";
 import ReviewCompleteButton from "./ReviewCompleteButton";
+import WeekSummary from "./WeekSummary";
+import { ReviewPromptSetting, ReviewReflection } from "./ReviewReflection";
+import {
+  REFLECTION_FIELDS,
+  loadWeekSummary,
+  parseReflection,
+} from "@/lib/review-summary";
+import {
+  isoWeekKey,
+  localDateKey,
+  mondayOfWeekKey,
+  addDaysToKey,
+  safeZone,
+} from "@/lib/local-date";
 
 export const metadata = { title: "Weekly review" };
 
@@ -40,9 +53,16 @@ const stepAnchor = (id: ReviewStepId) => `step-${id}`;
 export default async function WeeklyReviewPage() {
   const user = await requireModule("review");
   const now = new Date();
-  // getPeriodKey/startOfWeek mutate a Date argument; pass copies so `now` stays intact.
-  const weekKey = getPeriodKey("weekly", new Date(now));
-  const weekStart = startOfWeek(new Date(now));
+  const account = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { timezone: true, reviewPromptTime: true },
+  });
+  // The review week is the account's local Monday–Sunday week.
+  const todayKey = localDateKey(now, safeZone(account?.timezone));
+  const weekKey = isoWeekKey(todayKey);
+  const weekStartKey = mondayOfWeekKey(weekKey) ?? todayKey;
+  const lastWeekKey = isoWeekKey(addDaysToKey(weekStartKey, -7));
+  const weekStart = startOfWeek(new Date(`${weekStartKey}T00:00:00`));
   const weekEnd = endOfDay(addDays(weekStart, 6));
 
   const [
@@ -57,6 +77,7 @@ export default async function WeeklyReviewPage() {
     review,
     lastCompleted,
     disabledModules,
+    lastWeek,
   ] = await Promise.all([
     getBacklogTodos(user.id),
     getStaleOpenTodoCount(user.id),
@@ -77,7 +98,13 @@ export default async function WeeklyReviewPage() {
     getWeekExpenseTotal(user.id, weekStart, weekEnd),
     prisma.weeklyReview.findUnique({
       where: { userId_weekKey: { userId: user.id, weekKey } },
-      select: { completedSteps: true, notes: true, completedAt: true },
+      select: {
+        completedSteps: true,
+        notes: true,
+        completedAt: true,
+        reflection: true,
+        nextAdjustment: true,
+      },
     }),
     prisma.weeklyReview.findFirst({
       where: { userId: user.id, completedAt: { not: null } },
@@ -85,7 +112,17 @@ export default async function WeeklyReviewPage() {
       select: { completedAt: true },
     }),
     getDisabledModules(user.id),
+    prisma.weeklyReview.findUnique({
+      where: { userId_weekKey: { userId: user.id, weekKey: lastWeekKey } },
+      select: { nextAdjustment: true },
+    }),
   ]);
+  const summary = await loadWeekSummary(
+    user.id,
+    weekStartKey,
+    todayKey,
+    disabledModules
+  );
 
   // Steps and numbers for modules the user switched off are left out.
   const modules = moduleFilter(disabledModules);
@@ -344,6 +381,15 @@ export default async function WeeklyReviewPage() {
         )}
       </div>
 
+      {lastWeek?.nextAdjustment && (
+        <p className="card mb-6 text-sm">
+          <span className="font-medium">Last week you planned: </span>
+          {lastWeek.nextAdjustment}
+        </p>
+      )}
+
+      <WeekSummary summary={summary} />
+
       <section aria-labelledby="review-progress-heading" className="card mb-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
@@ -447,6 +493,37 @@ export default async function WeeklyReviewPage() {
           Anything worth remembering from this week.
         </p>
         <ReviewNotes weekKey={weekKey} notes={review?.notes ?? ""} />
+      </section>
+
+      <section
+        aria-labelledby="review-reflection-heading"
+        className="card mt-6"
+      >
+        <h2 id="review-reflection-heading" className="section-title mb-1">
+          Reflection
+        </h2>
+        <p className="mb-3 text-sm text-muted">
+          Optional and private. Pick one thing to adjust next week.
+        </p>
+        <ReviewReflection
+          weekKey={weekKey}
+          fields={REFLECTION_FIELDS.filter(
+            f => !("module" in f) || modules.has(f.module)
+          )}
+          reflection={parseReflection(review?.reflection)}
+          nextAdjustment={review?.nextAdjustment ?? ""}
+        />
+      </section>
+
+      <section aria-labelledby="review-prompt-heading" className="card mt-6">
+        <h2 id="review-prompt-heading" className="section-title mb-1">
+          Sunday reminder
+        </h2>
+        <p className="mb-3 text-sm text-muted">
+          A notification on Sunday evening that links here. Skipped when the
+          week&apos;s review is already complete.
+        </p>
+        <ReviewPromptSetting time={account?.reviewPromptTime ?? null} />
       </section>
 
       {!isCompleted && (

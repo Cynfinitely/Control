@@ -31,6 +31,8 @@ model User {
   planAutoApply   Boolean   @default(false)
   /// YouTube: target subscriber count shown as progress (null = no goal).
   subscriberGoal  Int?
+  /// Local time ("HH:mm") of the optional Sunday weekly-review prompt; null = off.
+  reviewPromptTime String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -1269,6 +1271,10 @@ model WeeklyReview {
   weekKey        String // period key, e.g. "2026-W40"
   completedSteps String    @default("") // comma-separated step ids
   notes          String?
+  /// Private reflection as JSON: { worship, service, work, family }.
+  reflection     String?
+  /// The one adjustment to carry into next week.
+  nextAdjustment String?
   completedAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
