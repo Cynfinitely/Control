@@ -7,10 +7,14 @@ import {
   activityLabel,
   formatDistance,
   formatPace,
+  completedRounds,
+  completedSets,
   formatPlan,
   nextSetPrefill,
   setProgress,
 } from "@/lib/exercise/session";
+import { getRotation } from "@/lib/exercise/planned-session";
+import SessionBar from "./SessionBar";
 import {
   detectPRs,
   formatKg,
@@ -212,15 +216,28 @@ export default async function WorkoutDetail(props: {
     return {
       id: ex.id,
       name: ex.name,
-      plan: formatPlan(ex.plannedSets, ex.plannedReps),
-      progress: setProgress(ex.sets.length, ex.plannedSets),
+      plan: formatPlan(
+        ex.plannedSets,
+        ex.plannedReps,
+        ex.plannedSeconds,
+        ex.perSide
+      ),
+      progress: setProgress(completedSets(ex.sets, ex.perSide), ex.plannedSets),
       sets: ex.sets.map(s => ({
         id: s.id,
         reps: s.reps,
         weightKg: s.weightKg,
         durationSec: s.durationSec,
+        side: s.side,
       })),
-      prefill: nextSetPrefill(ex.sets, ex.plannedReps),
+      prefill: nextSetPrefill(
+        ex.sets,
+        ex.plannedReps,
+        ex.plannedSeconds,
+        ex.perSide
+      ),
+      perSide: ex.perSide,
+      timed: ex.plannedSeconds != null,
       lastTime:
         history?.last && lastSummary
           ? {
@@ -233,6 +250,18 @@ export default async function WorkoutDetail(props: {
   });
 
   const allSets = workout.exercises.flatMap(ex => ex.sets);
+  const rotation = workout.programId ? await getRotation(user.id) : null;
+  const budget =
+    rotation &&
+    (rotation.programAId === workout.programId ||
+      rotation.programBId === workout.programId)
+      ? {
+          warmupMin: rotation.warmupMin,
+          workMin: rotation.workMin,
+          cooldownMin: rotation.cooldownMin,
+        }
+      : null;
+  const rounds = completedRounds(workout.exercises);
   const volume = sessionVolume(allSets);
   const suggestions = rankExerciseNames(
     [
@@ -249,6 +278,14 @@ export default async function WorkoutDetail(props: {
       {workout.notes && (
         <p className="mb-6 text-sm text-muted">{workout.notes}</p>
       )}
+
+      <SessionBar
+        workoutId={workout.id}
+        finished={workout.finishedAt !== null}
+        rounds={rounds}
+        budget={budget}
+        hasBlock={workout.planBlockId !== null}
+      />
 
       <div className="mb-6 grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <StatCard

@@ -33,6 +33,7 @@ import AutoMaterialize from "./AutoMaterialize";
 import { clearPlanDay } from "./schedule-actions";
 import DayModeSwitcher from "./DayModeSwitcher";
 import { getDayMode } from "@/lib/plan/effective";
+import { plannedProgramFor } from "@/lib/exercise/planned-session";
 import { moduleFilter } from "@/lib/modules";
 
 export const metadata = { title: "Daily plan" };
@@ -57,13 +58,16 @@ export default async function PlanPage(props: {
       getPlanSchedule(user.id),
       getUserTodayKey(user.id),
     ]);
-  const dayMode = await getDayMode(user.id, dayValue);
   const schedulePreview = previewSchedule(schedule, userTodayKey, 14);
   const conflicts = scheduleConflicts(schedulePreview);
   const resolvedDay = previewSchedule(schedule, dayValue, 1)[0];
 
   // Only suggest blocks from modules that are switched on.
   const modules = moduleFilter(await getDisabledModules(user.id));
+  const [dayMode, plannedProgram] = await Promise.all([
+    getDayMode(user.id, dayValue),
+    modules.has("exercise") ? plannedProgramFor(user.id, dayValue) : null,
+  ]);
   const suggestions = (
     await getPlanSuggestions(user.id, dayValue, dismissedKeys)
   ).filter(s => {
@@ -149,6 +153,14 @@ export default async function PlanPage(props: {
             initialBlocks={blocks}
             isToday={isToday}
             showCurrentTimeLine
+            plannedWorkout={
+              plannedProgram
+                ? {
+                    slot: plannedProgram.slot,
+                    programName: plannedProgram.programName,
+                  }
+                : null
+            }
           />
 
           <h2 className="section-title mb-3 mt-8 scroll-mt-6" id="add-block">

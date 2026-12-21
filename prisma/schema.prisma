@@ -46,6 +46,7 @@ model User {
   weatherPreference  WeatherPreference?
   workouts           Workout[]
   workoutPrograms    WorkoutProgram[]
+  workoutRotation    WorkoutRotation?
   bodyWeightLogs     BodyWeightLog[]
   bodyMeasurements   BodyMeasurement[]
   bodyProfile        BodyProfile?
@@ -456,6 +457,10 @@ model Workout {
   /// Program this session was started from (null for ad-hoc workouts)
   programId    String?
   program      WorkoutProgram?   @relation(fields: [programId], references: [id], onDelete: SetNull)
+  /// Plan block this session fulfils; unique so a block is completed by one workout only.
+  planBlockId  String?           @unique
+  /// Set once when the session is finished (also when ended after one round).
+  finishedAt   DateTime?
   deletedAt    DateTime?
   createdAt    DateTime          @default(now())
 
@@ -482,6 +487,24 @@ model WorkoutProgram {
   @@index([userId, archivedAt])
 }
 
+/// Alternating A/B schedule: program A and B on fixed weekdays, counted from an anchor week.
+model WorkoutRotation {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  programAId   String
+  programBId   String
+  /// Comma-separated weekdays, 0=Sun..6=Sat, e.g. "1,3,5".
+  weekdays     String
+  /// Any local date in the week whose first session is A (YYYY-MM-DD).
+  anchorDate   String
+  warmupMin    Int      @default(5)
+  workMin      Int      @default(30)
+  cooldownMin  Int      @default(5)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model WorkoutProgramExercise {
   id          String         @id @default(cuid())
   programId   String
@@ -489,6 +512,10 @@ model WorkoutProgramExercise {
   name        String
   plannedSets Int
   plannedReps Int?
+  /// Timed holds, e.g. 20 s. Combined with perSide: 20 s per hand.
+  plannedSeconds Int?
+  /// Reps or seconds are per side (per arm / leg / hand).
+  perSide     Boolean        @default(false)
   order       Int            @default(0)
 
   @@index([programId])
@@ -503,6 +530,8 @@ model WorkoutExercise {
   /// Targets copied from the program when the session was started from one
   plannedSets Int?
   plannedReps Int?
+  plannedSeconds Int?
+  perSide     Boolean       @default(false)
 
   sets ExerciseSet[]
 
@@ -516,6 +545,8 @@ model ExerciseSet {
   reps              Int?
   weightKg          Float?
   durationSec       Int?
+  /// left | right for per-side exercises; null otherwise.
+  side              String?
   notes             String?
   order             Int             @default(0)
 

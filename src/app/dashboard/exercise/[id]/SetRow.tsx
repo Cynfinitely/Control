@@ -14,6 +14,7 @@ export type SetData = {
   reps: number | null;
   weightKg: number | null;
   durationSec: number | null;
+  side?: string | null;
 };
 
 export function formatSetLine(s: SetData): string {
@@ -26,6 +27,8 @@ export function formatSetLine(s: SetData): string {
     parts.push(`${s.weightKg} kg`);
   }
   if (s.durationSec != null) parts.push(`${s.durationSec} s`);
+  if (s.side === "left") parts.push("left");
+  if (s.side === "right") parts.push("right");
   return parts.join(" · ") || "—";
 }
 
@@ -59,6 +62,7 @@ export default function SetRow({
         >
           <input type="hidden" name="id" value={set.id} />
           <input type="hidden" name="workoutId" value={workoutId} />
+          <input type="hidden" name="side" value={set.side ?? ""} />
           <NumberStepper
             name="reps"
             label={`Reps for ${label}`}

@@ -42,11 +42,16 @@ import {
   deletePlanBlock,
   updatePlanBlock,
 } from "./actions";
+import { startPlannedWorkout } from "../exercise/rotation-actions";
+
+/** The A/B program the rotation schedules on this day, shown on workout blocks. */
+export type PlannedWorkoutLabel = { slot: "A" | "B"; programName: string };
 
 type Props = {
   initialBlocks: PlanBlockItem[];
   isToday: boolean;
   showCurrentTimeLine?: boolean;
+  plannedWorkout?: PlannedWorkoutLabel | null;
 };
 
 type OptimisticAction =
@@ -120,7 +125,9 @@ function BlockRow({
   onSkip,
   onDelete,
   pending,
+  plannedWorkout,
 }: {
+  plannedWorkout?: PlannedWorkoutLabel | null;
   block: PlanBlockItem;
   isToday: boolean;
   hasOverlap: boolean;
@@ -203,6 +210,22 @@ function BlockRow({
             )}
           </p>
           {block.notes && <p className="mt-1 text-sm">{block.notes}</p>}
+          {block.kind === "workout" &&
+            plannedWorkout &&
+            block.status === "planned" &&
+            modules.has("exercise") && (
+              <ActionForm action={startPlannedWorkout} className="mt-1">
+                <input type="hidden" name="blockId" value={block.id} />
+                <SubmitButton
+                  className="btn-ghost btn-sm min-h-[40px]"
+                  pendingLabel="Opening…"
+                >
+                  <Icon name="play" className="h-3.5 w-3.5" />
+                  {block.optional ? "Optional: " : "Start "}
+                  {plannedWorkout.slot} · {plannedWorkout.programName}
+                </SubmitButton>
+              </ActionForm>
+            )}
           {moduleLink && (
             <Link
               href={moduleLink}
@@ -358,6 +381,7 @@ export default function PlanTimeline({
   initialBlocks,
   isToday,
   showCurrentTimeLine,
+  plannedWorkout,
 }: Props) {
   const [pending, startTransition] = useTransition();
   const [blocks, setOptimistic] = useOptimistic(initialBlocks, applyOptimistic);
@@ -432,6 +456,7 @@ export default function PlanTimeline({
           <BlockRow
             block={block}
             isToday={isToday}
+            plannedWorkout={plannedWorkout}
             hasOverlap={overlapIds.has(block.id)}
             pending={pending}
             onToggle={id => run({ type: "toggle", id }, togglePlanBlockStatus)}

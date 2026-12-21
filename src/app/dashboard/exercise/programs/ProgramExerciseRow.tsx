@@ -17,6 +17,8 @@ type Props = {
   name: string;
   plannedSets: number;
   plannedReps: number | null;
+  plannedSeconds: number | null;
+  perSide: boolean;
   isFirst: boolean;
   isLast: boolean;
 };
@@ -27,6 +29,8 @@ export default function ProgramExerciseRow({
   name,
   plannedSets,
   plannedReps,
+  plannedSeconds,
+  perSide,
   isFirst,
   isLast,
 }: Props) {
@@ -39,7 +43,7 @@ export default function ProgramExerciseRow({
       >
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="programId" value={programId} />
-        <div className="col-span-2 sm:col-span-5">
+        <div className="col-span-2 sm:col-span-4">
           <label className="label" htmlFor={`ex-name-${id}`}>
             Exercise
           </label>
@@ -80,8 +84,33 @@ export default function ProgramExerciseRow({
             defaultValue={plannedReps ?? ""}
           />
         </div>
-        <div className="col-span-2 sm:col-span-3">
-          <SubmitButton className="btn-ghost touch-target w-full">
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`ex-secs-${id}`}>
+            Seconds <span className="font-normal text-muted">(timed)</span>
+          </label>
+          <input
+            id={`ex-secs-${id}`}
+            name="plannedSeconds"
+            type="number"
+            min={1}
+            max={3600}
+            inputMode="numeric"
+            className="input"
+            defaultValue={plannedSeconds ?? ""}
+          />
+        </div>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="perSide"
+            value="true"
+            defaultChecked={perSide}
+            className="h-4 w-4"
+          />
+          Per side
+        </label>
+        <div className="col-span-2 sm:col-span-12">
+          <SubmitButton className="btn-ghost touch-target w-full sm:w-auto">
             Save
           </SubmitButton>
         </div>

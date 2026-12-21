@@ -32,6 +32,22 @@ function parsePositiveInt(
   return n;
 }
 
+const MAX_PLANNED_SECONDS = 3600;
+
+/** Optional timed target and per-side flag from a program exercise form. */
+function parseTimedTarget(
+  formData: FormData
+): { plannedSeconds: number | null; perSide: boolean } | { error: string } {
+  const raw = formData.get("plannedSeconds");
+  const perSide = str(formData.get("perSide")) === "true";
+  if (raw === null || String(raw).trim() === "")
+    return { plannedSeconds: null, perSide };
+  const n = parsePositiveInt(raw);
+  if (n === null || n > MAX_PLANNED_SECONDS)
+    return { error: "Seconds must be a whole number up to 3600" };
+  return { plannedSeconds: n, perSide };
+}
+
 async function nextSortOrder(userId: string): Promise<number> {
   const max = await prisma.workoutProgram.aggregate({
     where: { userId },
@@ -135,6 +151,9 @@ export async function addProgramExercise(
     return failure("Reps must be a positive whole number");
   }
 
+  const timed = parseTimedTarget(formData);
+  if ("error" in timed) return failure(timed.error);
+
   const owns = await prisma.workoutProgram.findFirst({
     where: { id: programId, userId },
   });
@@ -144,7 +163,7 @@ export async function addProgramExercise(
     where: { programId },
   });
   await prisma.workoutProgramExercise.create({
-    data: { programId, name, plannedSets, plannedReps, order: count },
+    data: { programId, name, plannedSets, plannedReps, ...timed, order: count },
   });
   invalidateProgram(userId, programId);
   return success("Exercise added");
@@ -176,6 +195,9 @@ export async function updateProgramExercise(
     return failure("Reps must be a positive whole number");
   }
 
+  const timed = parseTimedTarget(formData);
+  if ("error" in timed) return failure(timed.error);
+
   const ex = await prisma.workoutProgramExercise.findFirst({
     where: { id, program: { userId, id: programId } },
   });
@@ -183,7 +205,7 @@ export async function updateProgramExercise(
 
   await prisma.workoutProgramExercise.update({
     where: { id },
-    data: { name, plannedSets, plannedReps },
+    data: { name, plannedSets, plannedReps, ...timed },
   });
   invalidateProgram(userId, programId);
   return success("Exercise updated");

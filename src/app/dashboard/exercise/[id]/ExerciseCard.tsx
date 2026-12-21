@@ -22,6 +22,10 @@ export type ExerciseCardData = {
   /** "3 × 8 @ 60 kg" from the previous session of this exercise. */
   lastTime: { summary: string; date: string } | null;
   prs: Record<string, PrKind[]>;
+  /** Reps or seconds are per side; sets are logged left and right. */
+  perSide: boolean;
+  /** A timed target was planned, so the time field starts open. */
+  timed: boolean;
 };
 
 export default function ExerciseCard({
@@ -31,7 +35,7 @@ export default function ExerciseCard({
   ex: ExerciseCardData;
   workoutId: string;
 }) {
-  const hasTime = ex.sets.some(s => s.durationSec != null);
+  const hasTime = ex.timed || ex.sets.some(s => s.durationSec != null);
   const [showTime, setShowTime] = useState(hasTime);
   const last = ex.sets[ex.sets.length - 1];
   const next = ex.sets.length + 1;
@@ -111,12 +115,34 @@ export default function ExerciseCard({
       <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-700">
         {/* Keyed by the last set so the prefill refreshes after an add or edit. */}
         <ActionForm
-          key={`${ex.sets.length}:${last?.reps}:${last?.weightKg}:${last?.durationSec}`}
+          key={`${ex.sets.length}:${last?.reps}:${last?.weightKg}:${last?.durationSec}:${last?.side}`}
           action={addSet}
           className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end"
         >
           <input type="hidden" name="workoutExerciseId" value={ex.id} />
           <input type="hidden" name="workoutId" value={workoutId} />
+          {ex.perSide && (
+            <fieldset className="col-span-2 sm:w-auto">
+              <legend className="label">Side</legend>
+              <div className="flex gap-2">
+                {(["left", "right"] as const).map(side => (
+                  <label
+                    key={side}
+                    className="flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-200 px-3 text-sm dark:border-slate-700"
+                  >
+                    <input
+                      type="radio"
+                      name="side"
+                      value={side}
+                      defaultChecked={ex.prefill.side === side}
+                      className="h-4 w-4"
+                    />
+                    {side === "left" ? "Left" : "Right"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <FormField label="Reps" className="sm:w-36">
             {(id, aria) => (
               <NumberStepper
@@ -185,6 +211,13 @@ export default function ExerciseCard({
                 name="durationSec"
                 value={last.durationSec ?? ""}
               />
+              {ex.perSide && (
+                <input
+                  type="hidden"
+                  name="side"
+                  value={last.side === "left" ? "right" : "left"}
+                />
+              )}
               <SubmitButton
                 className="chip chip-idle"
                 aria-label={`Repeat last set of ${ex.name}: ${formatSetLine(last)}`}
