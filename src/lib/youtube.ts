@@ -45,7 +45,6 @@ const oneOf =
   (v: unknown): v is T =>
     typeof v === "string" && (list as readonly string[]).includes(v);
 
-export const isVideoStage = oneOf(VIDEO_STAGES);
 export const isVideoFormat = oneOf(VIDEO_FORMATS);
 export const isProductionKind = oneOf(PRODUCTION_KINDS);
 

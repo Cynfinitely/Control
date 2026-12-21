@@ -16,6 +16,7 @@ export const bodyHelp = {
       `Log a run, walk, swim or other activity with a distance, a duration and a date. Runs and swims are named for you from the distance, for example "Run 5 km".`,
       `Start a gym session from a saved program. It copies the program's exercises and planned sets into a new workout dated today and opens it.`,
       `Create programs with "New program" or "Paste from text", edit them, archive the ones you no longer use and restore them later.`,
+      `Set up an A/B rotation: two programs on chosen weekdays from an anchor week, with a preview (Mon/Wed/Fri gives A/B/A, then B/A/B) and a warm-up, work and cool-down time budget. A missed session never shifts or doubles the next one.`,
       `Browse "History" grouped by week with totals, filter it by activity type, and press "Load more" for older workouts.`,
       `See "Progress": workouts per week or month by type, a 26-week calendar of active days, active time and records against the previous period, and short insights.`,
       `Follow any lift on "Progress": its estimated one-rep max and heaviest set per session, your best set, and a list of recent personal records.`,
@@ -56,6 +57,8 @@ export const bodyHelp = {
       `Edit the workout's name, date, duration, distance and notes with "Edit".`,
       `See the plan for exercises that came from a program, and a badge such as "2 of 3 sets" that turns green when you reach it.`,
       `Delete the whole workout with "Delete workout".`,
+      `Per-side exercises (per arm, leg or hand) ask for left or right on each set and count a set once both sides are logged; timed targets such as 20 s open the time field with the target filled in.`,
+      `"Finish workout" ends the session at any point, even after one round, and marks the matching plan block done once. Sessions from an A/B rotation show the warm-up, work and cool-down budget.`,
     ],
     tips: [
       `Records compare against all your earlier sessions, matching exercise names regardless of capital letters or extra spaces.`,
