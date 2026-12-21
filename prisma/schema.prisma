@@ -27,6 +27,8 @@ model User {
   disabledModules String    @default("")
   /// True until a newly created account has been through first-run setup.
   needsOnboarding Boolean   @default(false)
+  /// Opt-in: fill empty days from the weekly template schedule (see src/lib/plan/materialize.ts).
+  planAutoApply   Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -77,6 +79,9 @@ model User {
   planBlocks           PlanBlock[]
   planTemplates        PlanTemplate[]
   planSuggestionDismissals PlanSuggestionDismissal[]
+  planTemplateSchedules    PlanTemplateSchedule[]
+  planDateOverrides        PlanDateOverride[]
+  planDayStates            PlanDayState[]
   inspirations         Inspiration[]
   principles           Principle[]
   principleReviews     PrincipleReview[]
@@ -1033,6 +1038,8 @@ model PlanTemplate {
   dayOfWeek Int? // 0=Sun..6=Sat, null = generic
   isDefault Boolean             @default(false)
   blocks    PlanTemplateBlock[]
+  schedules PlanTemplateSchedule[]
+  overrides PlanDateOverride[]
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 
@@ -1052,6 +1059,54 @@ model PlanTemplateBlock {
   sortOrder  Int          @default(0)
 
   @@index([templateId])
+}
+
+/// Weekly routine: which template fills each local weekday (one per weekday).
+model PlanTemplateSchedule {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId String
+  template   PlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  weekday    Int // 0=Sun..6=Sat
+  createdAt  DateTime     @default(now())
+
+  @@unique([userId, weekday])
+  @@index([templateId])
+}
+
+/// Date or inclusive date range that beats the weekly schedule: another template, or a day off.
+model PlanDateOverride {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startDate  String // YYYY-MM-DD (local date)
+  endDate    String // YYYY-MM-DD, inclusive
+  /// Null with dayOff=false means the template was deleted; treated as a conflict.
+  templateId String?
+  template   PlanTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  dayOff     Boolean       @default(false)
+  label      String?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, startDate, endDate])
+}
+
+/// Per-day plan state: whether the day was auto-filled or cleared, and its mode.
+model PlanDayState {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey        String // YYYY-MM-DD (local date)
+  materializedAt DateTime?
+  templateId     String?
+  /// Set when the user deliberately emptied the day; it is then never refilled.
+  clearedAt      DateTime?
+  mode           String    @default("normal") // normal | busy | recovery
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, dateKey])
 }
 
 model PlanSuggestionDismissal {

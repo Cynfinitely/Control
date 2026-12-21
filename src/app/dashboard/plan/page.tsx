@@ -25,6 +25,12 @@ import {
   type PlanKind,
 } from "@/lib/plan/kinds";
 import { getDisabledModules } from "@/lib/queries/modules";
+import { getPlanSchedule, previewSchedule } from "@/lib/queries/plan-schedule";
+import { scheduleConflicts } from "@/lib/plan/resolve-template";
+import { getUserTodayKey } from "@/lib/user-zone";
+import WeeklySchedule from "./WeeklySchedule";
+import AutoMaterialize from "./AutoMaterialize";
+import { clearPlanDay } from "./schedule-actions";
 import { moduleFilter } from "@/lib/modules";
 
 export const metadata = { title: "Daily plan" };
@@ -40,12 +46,18 @@ export default async function PlanPage(props: {
   const todayValue = toDateInputValue(new Date());
   const isToday = dayValue === todayValue;
 
-  const [blocks, templates, dismissedKeys, stats] = await Promise.all([
-    getDayPlanBlocks(user.id, dayValue),
-    getPlanTemplates(user.id),
-    getDismissedSuggestionKeys(user.id, dayValue),
-    getPlanDayStats(user.id, dayValue),
-  ]);
+  const [blocks, templates, dismissedKeys, stats, schedule, userTodayKey] =
+    await Promise.all([
+      getDayPlanBlocks(user.id, dayValue),
+      getPlanTemplates(user.id),
+      getDismissedSuggestionKeys(user.id, dayValue),
+      getPlanDayStats(user.id, dayValue),
+      getPlanSchedule(user.id),
+      getUserTodayKey(user.id),
+    ]);
+  const schedulePreview = previewSchedule(schedule, userTodayKey, 14);
+  const conflicts = scheduleConflicts(schedulePreview);
+  const resolvedDay = previewSchedule(schedule, dayValue, 1)[0];
 
   // Only suggest blocks from modules that are switched on.
   const modules = moduleFilter(await getDisabledModules(user.id));
@@ -56,9 +68,14 @@ export default async function PlanPage(props: {
     return !kindModule || modules.has(kindModule);
   });
 
-  const defaultTemplate = templates.find(
-    t => t.isDefault && t.dayOfWeek === day.getDay()
-  );
+  // The weekly schedule decides which template belongs on this day; fall back
+  // to the older per-weekday "default" flag for templates saved before it.
+  const defaultTemplate =
+    resolvedDay.kind === "template"
+      ? templates.find(t => t.id === resolvedDay.templateId)
+      : resolvedDay.kind === "none"
+        ? templates.find(t => t.isDefault && t.dayOfWeek === day.getDay())
+        : undefined;
 
   return (
     <div>
@@ -89,6 +106,10 @@ export default async function PlanPage(props: {
           </p>
         )}
       </div>
+
+      {schedule.autoApply &&
+        blocks.length === 0 &&
+        dayValue >= userTodayKey && <AutoMaterialize dateKey={dayValue} />}
 
       {blocks.length === 0 && defaultTemplate && (
         <section
@@ -233,12 +254,39 @@ export default async function PlanPage(props: {
             </div>
           </section>
 
+          {blocks.length > 0 && (
+            <ActionForm
+              action={clearPlanDay}
+              confirm={{
+                title: "Clear this day?",
+                message: `All ${blocks.length} block${blocks.length === 1 ? "" : "s"} are removed and the weekly schedule will not refill this day.`,
+                confirmLabel: "Clear day",
+              }}
+            >
+              <input type="hidden" name="dateKey" value={dayValue} />
+              <SubmitButton className="btn-ghost btn-sm min-h-[40px]">
+                <Icon name="trash" className="h-3.5 w-3.5" />
+                Clear day
+              </SubmitButton>
+            </ActionForm>
+          )}
+
           <section>
             <h2 className="section-title mb-3">Templates</h2>
             <TemplatePicker
               templates={templates}
               dayValue={dayValue}
               blockCount={blocks.length}
+            />
+          </section>
+
+          <section>
+            <h2 className="section-title mb-3">Weekly schedule</h2>
+            <WeeklySchedule
+              data={schedule}
+              preview={schedulePreview}
+              conflicts={conflicts}
+              todayKey={userTodayKey}
             />
           </section>
 
