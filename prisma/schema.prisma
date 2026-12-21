@@ -103,6 +103,7 @@ model User {
   productionLogs       ProductionLog[]
   channelSnapshots     ChannelSnapshot[]
   reminderConfig       ReminderConfig?
+  reminderDeliveries   ReminderDelivery[]
 }
 
 model VerificationToken {
@@ -1397,6 +1398,35 @@ model ReminderConfig {
   privacy          String   @default("private")
   /// Send nothing when nothing remains, instead of an "all clear" message.
   quietWhenEmpty   Boolean  @default(true)
+  /// Discord delivery is opt-in and off until the user enables it.
+  discordEnabled     Boolean   @default(false)
+  discordPausedAt    DateTime?
+  /// Webhook URL encrypted with AES-256-GCM (key derived from NEXTAUTH_SECRET). Never sent to the browser.
+  discordWebhookEnc  String?
+  /// Non-secret hint for the UI, e.g. "…5678" (end of the webhook id).
+  discordWebhookHint String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+/// One row per user, local date and slot: the claim that makes delivery at-most-once.
+model ReminderDelivery {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey       String // YYYY-MM-DD (local date)
+  slot          String // morning | afternoon | night | sundayReview
+  /// claimed | sent | skipped | retry | failed | ambiguous
+  status        String
+  attempts      Int       @default(0)
+  /// Short redacted reason (e.g. "HTTP 404", "timeout"); never a URL or message body.
+  lastError     String?
+  nextAttemptAt DateTime?
+  claimedAt     DateTime  @default(now())
+  sentAt        DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, dateKey, slot])
+  @@index([userId, claimedAt])
+  @@index([status, nextAttemptAt])
 }

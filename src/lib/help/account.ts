@@ -41,10 +41,12 @@ export const accountHelp = {
       "Messages are built right before sending from the latest plan, mode and statuses, the same way Today reads the day.",
       "Done, skipped, deleted and superseded blocks are never prompted; a logged workout silences the workout prompt; Recovery mode silences optional blocks.",
       "A direct link to the day's plan, a safe message for an empty day, and an optional quiet mode.",
+      "Discord delivery: connect a channel webhook, send a test, switch it on, pause, resume or disconnect, and see the last delivery outcomes. It is off by default.",
     ],
     tips: [
       "Nothing assumes a fixed weekday event or holiday: if you cancel a block, it simply isn't mentioned.",
       "Private mode keeps titles and notes inside Control.",
+      "Each reminder is sent at most once. If Discord doesn't answer in time it is marked as unknown and not sent again, so you never get duplicates.",
     ],
     related: [{ label: "Settings", href: "/dashboard/settings" }],
   },

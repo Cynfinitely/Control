@@ -15,6 +15,8 @@ import {
   slotTime,
 } from "@/lib/reminders/context";
 import { saveReminderSettings } from "./actions";
+import DiscordPanel from "./DiscordPanel";
+import { prisma } from "@/lib/db";
 
 export const metadata = { title: "Reminders" };
 
@@ -27,7 +29,29 @@ const TIME_FIELDS = [
 
 export default async function RemindersPage() {
   const user = await requireUser();
-  const settings = await getReminderSettings(user.id);
+  const [settings, discord, deliveries] = await Promise.all([
+    getReminderSettings(user.id),
+    prisma.reminderConfig.findUnique({
+      where: { userId: user.id },
+      select: {
+        discordEnabled: true,
+        discordPausedAt: true,
+        discordWebhookHint: true,
+      },
+    }),
+    prisma.reminderDelivery.findMany({
+      where: { userId: user.id },
+      orderBy: { claimedAt: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        dateKey: true,
+        slot: true,
+        status: true,
+        lastError: true,
+      },
+    }),
+  ]);
   const now = new Date();
   const previews = await Promise.all(
     REMINDER_SLOTS.map(async slot => ({
@@ -147,6 +171,13 @@ export default async function RemindersPage() {
             Open today&apos;s plan →
           </Link>
         </section>
+
+        <DiscordPanel
+          hint={discord?.discordWebhookHint ?? null}
+          enabled={discord?.discordEnabled ?? false}
+          paused={Boolean(discord?.discordPausedAt)}
+          deliveries={deliveries}
+        />
       </div>
     </div>
   );
