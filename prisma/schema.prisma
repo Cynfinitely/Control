@@ -93,6 +93,8 @@ model User {
   reminders            Reminder[]
   notifications        Notification[]
   weeklyReviews        WeeklyReview[]
+  habits               Habit[]
+  habitEntries         HabitEntry[]
 }
 
 model VerificationToken {
@@ -1268,4 +1270,41 @@ model WeeklyReview {
 
   @@unique([userId, weekKey])
   @@index([userId, completedAt])
+}
+
+// ----------------------------------------------------------------------------
+// Habits
+// ----------------------------------------------------------------------------
+
+model Habit {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int          @default(0)
+  /// null = answered by hand; "exercise" | "prayer" = read from that module (no second entry).
+  source     String?
+  archivedAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  entries HabitEntry[]
+
+  @@index([userId, archivedAt])
+}
+
+/// One explicit answer per habit and local date. No row = unlogged.
+model HabitEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  dateKey   String // YYYY-MM-DD (local date)
+  value     String // yes | no
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([habitId, dateKey])
+  @@index([userId, dateKey])
 }

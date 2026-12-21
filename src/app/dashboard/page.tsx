@@ -35,7 +35,9 @@ import DayModeSwitcher from "./plan/DayModeSwitcher";
 import AutoMaterialize from "./plan/AutoMaterialize";
 import { getDayMode } from "@/lib/plan/effective";
 import { getPlanSchedule } from "@/lib/queries/plan-schedule";
-import { localDateKey } from "@/lib/local-date";
+import { localDateKey, mondayOf } from "@/lib/local-date";
+import { getHabitGrid } from "@/lib/queries/habits";
+import HomeHabitsCard from "@/components/HomeHabitsCard";
 
 export const metadata = { title: "Today" };
 
@@ -88,6 +90,7 @@ export default async function DashboardHome() {
     weather,
     dayMode,
     planSchedule,
+    habits,
   ] = await Promise.all([
     modules.has("plan") ? getPlanPreviewBlocks(sessionUser.id, todayKey) : null,
     modules.has("plan") ? getPlanDayStats(sessionUser.id, todayKey, now) : null,
@@ -103,6 +106,9 @@ export default async function DashboardHome() {
     modules.has("weather") ? getUserWeather(sessionUser.id) : null,
     modules.has("plan") ? getDayMode(sessionUser.id, todayKey) : null,
     modules.has("plan") ? getPlanSchedule(sessionUser.id) : null,
+    modules.has("habits")
+      ? getHabitGrid(sessionUser.id, mondayOf(todayKey), todayKey)
+      : null,
   ]);
 
   const thisWeekReview = reviews.find(r => r.weekKey === thisWeekKey);
@@ -234,7 +240,9 @@ export default async function DashboardHome() {
     },
   ]);
 
-  const showMainColumn = Boolean(todayTodos || (planPreview && planStats));
+  const showMainColumn = Boolean(
+    todayTodos || (planPreview && planStats) || habits
+  );
   const showGlance = Boolean(weather) || cards.length > 0;
 
   const displayName = user.name ?? "there";
@@ -331,6 +339,7 @@ export default async function DashboardHome() {
         >
           {showMainColumn && (
             <div className="min-w-0 lg:col-span-2">
+              {habits && <HomeHabitsCard habits={habits} todayKey={todayKey} />}
               {todayTodos && (
                 <HomeTodosCard
                   todos={todayTodos}

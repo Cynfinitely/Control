@@ -89,6 +89,15 @@ export const MODULES = [
       "Workout programs, gym sets, runs and walks, body weight and measurements.",
   },
   {
+    id: "habits",
+    section: "Track",
+    label: "Habits",
+    icon: "flame",
+    href: "/dashboard/habits",
+    description:
+      "Daily yes / no habits with honest weekly counts, including unlogged days.",
+  },
+  {
     id: "religious",
     section: "Track",
     label: "Religious",
