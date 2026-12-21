@@ -25,4 +25,28 @@ export const routinesHelp = {
       "A rest day without a workout shows as not logged, not as a no.",
     ],
   },
+  youtube: {
+    title: "YouTube",
+    purpose:
+      "YouTube connects the time you plan and spend on recording and editing to what you actually publish and to your subscriber goal. Everything is entered by hand; no YouTube account connection is needed.",
+    steps: [
+      "Add a video with its title, optional game or series, format and stage.",
+      "Use “Plan block” on a video to put a recording or editing block on your daily plan.",
+      "After a session, log the actual minutes on the video or against its planned block.",
+      "Move the video through idea, recording, editing and published; add the link and date when it goes live.",
+      "Now and then, add a channel snapshot with subscribers and, if you like, watch hours with their window.",
+    ],
+    capabilities: [
+      "A pipeline of videos by stage: idea, recording, editing and published.",
+      "Planned time (content blocks on your plan) shown next to actual logged minutes for recording, editing or community work.",
+      "Weekly counts of published videos by format, production minutes and subscriber change between snapshots.",
+      "A subscriber goal with progress from your latest snapshot.",
+      "Watch hours are kept per measurement window and shown as the latest figure; overlapping rolling totals are never added up.",
+    ],
+    tips: [
+      "Weeks run Monday to Sunday in your account's timezone. A video worked on across two weeks counts its minutes in the week each entry was logged.",
+      "Editing a published video's title or link doesn't count it twice; changing its published date moves it to that week.",
+      "Recovery mode on the plan makes content blocks optional for the day.",
+    ],
+  },
 } satisfies Record<string, HelpEntry>;

@@ -29,6 +29,8 @@ model User {
   needsOnboarding Boolean   @default(false)
   /// Opt-in: fill empty days from the weekly template schedule (see src/lib/plan/materialize.ts).
   planAutoApply   Boolean   @default(false)
+  /// YouTube: target subscriber count shown as progress (null = no goal).
+  subscriberGoal  Int?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -95,6 +97,9 @@ model User {
   weeklyReviews        WeeklyReview[]
   habits               Habit[]
   habitEntries         HabitEntry[]
+  videos               Video[]
+  productionLogs       ProductionLog[]
+  channelSnapshots     ChannelSnapshot[]
 }
 
 model VerificationToken {
@@ -1307,4 +1312,63 @@ model HabitEntry {
 
   @@unique([habitId, dateKey])
   @@index([userId, dateKey])
+}
+
+// ----------------------------------------------------------------------------
+// YouTube production
+// ----------------------------------------------------------------------------
+
+model Video {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  /// Optional game or series the video belongs to.
+  series        String?
+  format        String    @default("long") // long | short | live | other
+  stage         String    @default("idea") // idea | recording | editing | published
+  url           String?
+  /// Local publication date (YYYY-MM-DD); set when published.
+  publishedDate String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  logs ProductionLog[]
+
+  @@index([userId, stage])
+  @@index([userId, publishedDate])
+}
+
+/// Actual time spent on production, optionally for a video and a plan block.
+model ProductionLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId     String?
+  video       Video?   @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  planBlockId String?
+  kind        String // recording | editing | community
+  minutes     Int
+  dateKey     String // YYYY-MM-DD (local date)
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, dateKey])
+  @@index([videoId])
+}
+
+/// Manual channel snapshot. Watch hours are a rolling window and are never summed.
+model ChannelSnapshot {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey     String // YYYY-MM-DD (local date)
+  subscribers Int
+  watchHours  Float?
+  /// Length of the rolling window the watch hours cover, e.g. 28 or 365 days.
+  windowDays  Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, dateKey])
 }

@@ -143,6 +143,15 @@ export const MODULES = [
       "People you want to stay in touch with, a log of interactions and insights.",
   },
   {
+    id: "youtube",
+    section: "Grow",
+    label: "YouTube",
+    icon: "play",
+    href: "/dashboard/youtube",
+    description:
+      "Videos from idea to published, planned vs actual production time and channel progress.",
+  },
+  {
     id: "principles",
     section: "Reflect",
     label: "Principles",

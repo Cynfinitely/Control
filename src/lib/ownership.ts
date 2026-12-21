@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 
 /** Link targets used by plan blocks and work focus items (`linkType` / `linkId`). */
 export type OwnedLinkType =
-  "career_goal" | "skill" | "todo" | "followup" | "meal";
+  "career_goal" | "skill" | "todo" | "followup" | "meal" | "video";
 
 const LINK_LOOKUPS: Record<
   OwnedLinkType,
@@ -36,6 +36,8 @@ const LINK_LOOKUPS: Record<
       where: { id, userId, deletedAt: null },
       select: { id: true },
     }),
+  video: (id, userId) =>
+    prisma.video.findFirst({ where: { id, userId }, select: { id: true } }),
 };
 
 function isOwnedLinkType(value: string): value is OwnedLinkType {
