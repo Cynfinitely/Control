@@ -179,6 +179,12 @@ function BlockRow({
             <span className="badge-muted">{kindLabel}</span>
             {active && <span className="badge-brand">Now</span>}
             {isSkipped && <span className="badge-muted">Skipped</span>}
+            {block.flex === "fixed" && (
+              <span className="badge-muted">Fixed</span>
+            )}
+            {block.optional && block.status === "planned" && (
+              <span className="badge-muted">Optional today</span>
+            )}
             {overdue && <span className="badge-danger">Running behind</span>}
             {hasOverlap && (
               <span className="badge-danger">
@@ -189,6 +195,12 @@ function BlockRow({
           </div>
           <p className="mt-0.5 text-sm tabular-nums">
             {block.startTime} – {block.endTime}
+            {block.originalEndTime && (
+              <span className="ml-2 text-xs text-muted">
+                (shortened from {block.originalStartTime}–
+                {block.originalEndTime})
+              </span>
+            )}
           </p>
           {block.notes && <p className="mt-1 text-sm">{block.notes}</p>}
           {moduleLink && (
@@ -295,6 +307,21 @@ function BlockRow({
                   {label}
                 </option>
               ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor={`${formId}-flex`} className="label">
+              In Busy / Recovery mode
+            </label>
+            <select
+              id={`${formId}-flex`}
+              name="flex"
+              className="input"
+              defaultValue={block.flex}
+            >
+              <option value="auto">Decide by kind</option>
+              <option value="fixed">Fixed commitment (never change)</option>
+              <option value="flexible">Flexible (may be shortened)</option>
             </select>
           </div>
           <div>

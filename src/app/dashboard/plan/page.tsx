@@ -31,6 +31,8 @@ import { getUserTodayKey } from "@/lib/user-zone";
 import WeeklySchedule from "./WeeklySchedule";
 import AutoMaterialize from "./AutoMaterialize";
 import { clearPlanDay } from "./schedule-actions";
+import DayModeSwitcher from "./DayModeSwitcher";
+import { getDayMode } from "@/lib/plan/effective";
 import { moduleFilter } from "@/lib/modules";
 
 export const metadata = { title: "Daily plan" };
@@ -55,6 +57,7 @@ export default async function PlanPage(props: {
       getPlanSchedule(user.id),
       getUserTodayKey(user.id),
     ]);
+  const dayMode = await getDayMode(user.id, dayValue);
   const schedulePreview = previewSchedule(schedule, userTodayKey, 14);
   const conflicts = scheduleConflicts(schedulePreview);
   const resolvedDay = previewSchedule(schedule, dayValue, 1)[0];
@@ -91,6 +94,7 @@ export default async function PlanPage(props: {
           dayValue={dayValue}
           dayLabel={dayLabel}
         />
+        <DayModeSwitcher dateKey={dayValue} mode={dayMode} />
         {stats.totalBlocks > 0 && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>

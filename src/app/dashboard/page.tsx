@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { addDays, toDateInputValue } from "@/lib/date";
+import { addDays } from "@/lib/date";
 import { getPeriodKey } from "@/lib/period";
 import {
   formatLongDateInZone,
@@ -31,6 +31,11 @@ import HomeTodosCard from "@/components/HomeTodosCard";
 import HomeWeatherCard from "@/components/HomeWeatherCard";
 import PlanPreview from "./plan/PlanPreview";
 import HomeQuickActions from "./HomeQuickActions";
+import DayModeSwitcher from "./plan/DayModeSwitcher";
+import AutoMaterialize from "./plan/AutoMaterialize";
+import { getDayMode } from "@/lib/plan/effective";
+import { getPlanSchedule } from "@/lib/queries/plan-schedule";
+import { localDateKey } from "@/lib/local-date";
 
 export const metadata = { title: "Today" };
 
@@ -62,7 +67,8 @@ export default async function DashboardHome() {
     select: { name: true, timezone: true, createdAt: true },
   });
   const now = new Date();
-  const todayKey = toDateInputValue(now);
+  // The account's local date, so Today flips at the user's midnight.
+  const todayKey = localDateKey(now, user.timezone);
   const thisWeekKey = getPeriodKey("weekly", now);
   const lastWeekKey = getPeriodKey("weekly", addDays(now, -7));
 
@@ -80,6 +86,8 @@ export default async function DashboardHome() {
     todayTodos,
     reviews,
     weather,
+    dayMode,
+    planSchedule,
   ] = await Promise.all([
     modules.has("plan") ? getPlanPreviewBlocks(sessionUser.id, todayKey) : null,
     modules.has("plan") ? getPlanDayStats(sessionUser.id, todayKey, now) : null,
@@ -93,6 +101,8 @@ export default async function DashboardHome() {
       ? getRecentWeeklyReviews(sessionUser.id, [thisWeekKey, lastWeekKey])
       : [],
     modules.has("weather") ? getUserWeather(sessionUser.id) : null,
+    modules.has("plan") ? getDayMode(sessionUser.id, todayKey) : null,
+    modules.has("plan") ? getPlanSchedule(sessionUser.id) : null,
   ]);
 
   const thisWeekReview = reviews.find(r => r.weekKey === thisWeekKey);
@@ -335,6 +345,15 @@ export default async function DashboardHome() {
                   currentBlockId={planPreview.currentBlockId}
                   isToday
                 />
+              )}
+              {dayMode && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-muted">Today&apos;s mode</span>
+                  <DayModeSwitcher dateKey={todayKey} mode={dayMode} compact />
+                </div>
+              )}
+              {planSchedule?.autoApply && planStats?.totalBlocks === 0 && (
+                <AutoMaterialize dateKey={todayKey} />
               )}
             </div>
           )}

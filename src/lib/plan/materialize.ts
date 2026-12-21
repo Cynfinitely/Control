@@ -131,6 +131,7 @@ export async function ensureDayMaterialized(
         status: "planned",
         linkType: b.linkType,
         color: b.color,
+        flex: b.flex,
         sortOrder: i,
       })),
     });

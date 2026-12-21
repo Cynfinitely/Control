@@ -1022,6 +1022,13 @@ model PlanBlock {
   color     String?
   notes     String?
   sortOrder Int       @default(0)
+  /// auto (decided by kind) | fixed (never changed by a day mode) | flexible
+  flex              String  @default("auto")
+  /// Set by Recovery mode: the block may be dropped and gets no reminder.
+  optional          Boolean @default(false)
+  /// Times before a day mode shortened the block; null when untouched or edited by hand.
+  originalStartTime String?
+  originalEndTime   String?
   deletedAt DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1057,6 +1064,7 @@ model PlanTemplateBlock {
   linkType   String?
   color      String?
   sortOrder  Int          @default(0)
+  flex       String       @default("auto") // auto | fixed | flexible
 
   @@index([templateId])
 }

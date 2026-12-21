@@ -23,6 +23,10 @@ export type PlanBlockItem = {
   color: string | null;
   notes: string | null;
   sortOrder: number;
+  flex: string;
+  optional: boolean;
+  originalStartTime: string | null;
+  originalEndTime: string | null;
 };
 
 export type PlanTemplateItem = {
@@ -54,6 +58,10 @@ const blockSelect = {
   color: true,
   notes: true,
   sortOrder: true,
+  flex: true,
+  optional: true,
+  originalStartTime: true,
+  originalEndTime: true,
 } as const;
 
 async function syncLinkedBlockStatuses(
