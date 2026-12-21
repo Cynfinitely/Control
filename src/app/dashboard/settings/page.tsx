@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import PageHeader from "@/components/PageHeader";
@@ -39,6 +40,18 @@ export default async function SettingsPage() {
         {!disabledModules.includes("weather") && (
           <WeatherLocationForm current={weatherPref} />
         )}
+        <section className="card flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="section-title">Reminders</h2>
+            <p className="hint">
+              Plan-aware morning, afternoon and night messages, and delivery to
+              Discord.
+            </p>
+          </div>
+          <Link href="/dashboard/settings/reminders" className="btn-ghost">
+            Open reminders
+          </Link>
+        </section>
         <PasswordForm />
         <section className="card space-y-5" aria-labelledby="appearance-title">
           <div>
