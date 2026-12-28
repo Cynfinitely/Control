@@ -155,6 +155,44 @@ describe.skipIf(!sqliteClientAvailable())("mobile sync", () => {
     fd.set("target", "open");
     expect((await toggleTodo(fd)).ok).toBe(true);
   });
+  it("deduplicates replayed form submissions and linked goal check-ins", async () => {
+    const { incrementGoal } = await import("@/app/dashboard/goals/actions");
+    const { createTodo } = await import("@/app/dashboard/todos/actions");
+    const goal = await db.goal.create({
+      data: { title: "Steps", userId: owner, type: "numeric", targetValue: 10 },
+    });
+    const fd = new FormData();
+    fd.set("requestId", crypto.randomUUID());
+    fd.set("id", goal.id);
+    await incrementGoal(fd);
+    await incrementGoal(fd);
+    expect(
+      (await db.goal.findUniqueOrThrow({ where: { id: goal.id } })).currentValue
+    ).toBe(1);
+    expect(await db.goalCheckIn.count({ where: { goalId: goal.id } })).toBe(1);
+    fd.set("title", "One task");
+    await createTodo(fd);
+    await createTodo(fd);
+    expect(
+      await db.todo.count({ where: { userId: owner, title: "One task" } })
+    ).toBe(1);
+  });
+  it("rejects overlapping plan changes and shopping entries for a different account", async () => {
+    const other = await db.mealPlanItem.create({
+      data: { userId: "beta", date, name: "Private" },
+    });
+    await expect(
+      api.applyOperation(
+        make({ ...blank("shopping", "", "Test"), meal: other.id })
+      )
+    ).rejects.toThrow(api.Conflict);
+    await expect(
+      api.applyOperation(make(blank("plan", "", "Overlap")))
+    ).rejects.toThrow(api.Conflict);
+    expect(
+      await db.shoppingItem.count({ where: { mealPlanItemId: other.id } })
+    ).toBe(0);
+  });
   it("sends one empty push per device, respects preferences and rejects unrelated destinations", async () => {
     vi.stubEnv("NEXTAUTH_SECRET", crypto.randomUUID());
     vi.stubEnv("NEXTAUTH_URL", "https://control.example");

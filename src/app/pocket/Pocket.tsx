@@ -31,7 +31,14 @@ export default function Pocket() {
     let live = true;
     async function load() {
       const v = await readVault().catch(() => null);
-      if (live) setVault(v);
+      if (live) {
+        if (!v) {
+          setEdit(undefined);
+          setDay("");
+          setNotice("");
+        }
+        setVault(v);
+      }
     }
     void load();
     const stop = observe(load),
@@ -46,7 +53,13 @@ export default function Pocket() {
       window.removeEventListener("pageshow", load);
     };
   }, []);
-  const s = vault?.days.find(d => d.day === day) ?? vault?.days[0];
+  const s = day ? vault?.days.find(d => d.day === day) : vault?.days[0];
+  function begin(row: Item) {
+    if (!s) return;
+    setDay(s.day);
+    setEdit(row);
+    window.scrollTo({ top: 0 });
+  }
   async function refresh(key?: string) {
     try {
       setDay(await download(key, true));
@@ -113,7 +126,7 @@ export default function Pocket() {
       ) : (
         <>
           <p className="text-sm text-muted">
-            Snapshot · {new Date(s.saved).toLocaleString()} · {s.zone}
+            {s.day} · Snapshot · {new Date(s.saved).toLocaleString()} · {s.zone}
           </p>
           <div className="flex flex-wrap gap-2">
             {vault.days.map(d => (
@@ -134,6 +147,18 @@ export default function Pocket() {
               Refresh today
             </button>
           </div>
+          <label className="block text-sm">
+            Download a previous day
+            <input
+              className="input"
+              type="date"
+              disabled={!!edit}
+              max={localDateKey(new Date(), s.zone)}
+              onChange={e => {
+                if (e.target.value) void refresh(e.target.value);
+              }}
+            />
+          </label>
           {s.day !== localDateKey(new Date(), s.zone) && (
             <p>Viewing a saved day. Entries will use {s.day}.</p>
           )}
@@ -152,7 +177,9 @@ export default function Pocket() {
                   ?.rows.find(r => r.id === q.row.id && r.kind === q.row.kind);
                 return (
                   <div key={q.key} className="break-words">
-                    {q.day} · {q.row.text} {q.row.state} {q.problem}
+                    {q.day} · {q.row.text} {q.row.state} {q.row.amount || ""}{" "}
+                    {q.row.kind === "plan" && q.row.start + "–" + q.row.end}{" "}
+                    {q.problem}
                     {q.problem && latest && (
                       <>
                         <p>
@@ -232,7 +259,7 @@ export default function Pocket() {
                     {canAdd(kind, s) && (
                       <button
                         className="btn-ghost"
-                        onClick={() => setEdit(blank(kind, ""))}
+                        onClick={() => begin(blank(kind, ""))}
                       >
                         + Add
                       </button>
@@ -255,7 +282,7 @@ export default function Pocket() {
                           className="flex min-h-12 w-full items-center justify-between gap-2 break-words border-t py-2 text-left"
                           key={r.id}
                           disabled={pending}
-                          onClick={() => setEdit(r)}
+                          onClick={() => begin(r)}
                         >
                           <span className="min-w-0">
                             {r.text || "Write a note"}{" "}

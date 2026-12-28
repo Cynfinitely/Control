@@ -76,13 +76,14 @@ export default function Sync({
         }
         setState(s => (s === "Offline install failed" ? s : ""));
         if (value.revision !== last) {
-          const changed = !!last || !dirty;
+          const changed = !!last;
           last = value.revision;
           if (
-            dirty ||
-            document.querySelector(
-              "dialog[open],input:focus,textarea:focus,[contenteditable=true]:focus"
-            )
+            changed &&
+            (dirty ||
+              document.querySelector(
+                "dialog[open],input:focus,textarea:focus,[contenteditable=true]:focus"
+              ))
           )
             setStale(true);
           else if (changed) {

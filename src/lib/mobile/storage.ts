@@ -73,13 +73,17 @@ export async function lockVault() {
 }
 export async function checkOwner(owner: string) {
   const v = await change();
-  if (v && v.owner !== owner) await change(() => null);
+  if (v && v.owner !== owner)
+    await change(old => (old?.owner === owner ? old : null));
+  else if (v && v.expires <= Date.now() && navigator.onLine)
+    await download(undefined, true);
 }
 async function requestDay(day?: string) {
   const res = await fetch("/api/mobile" + (day ? "?day=" + day : ""), {
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
+  if (res.status === 401) await lockVault();
   if (!res.ok) throw new Error("Sign in and try again");
   const data: Snapshot = await res.json();
   return data;
@@ -88,6 +92,7 @@ export async function download(day?: string, enable = false) {
   const s = await requestDay(day);
   const v = await change(old => {
     if (old && old.owner !== s.owner) return null;
+    if (old && old.expires <= Date.now() && !enable) return old;
     if (!old && !enable) return null;
     const days = [s, ...(old?.days ?? []).filter(d => d.day !== s.day)].sort(
       (a, b) => b.saved - a.saved
