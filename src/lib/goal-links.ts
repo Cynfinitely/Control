@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPeriodKey, type GoalPeriod } from "@/lib/period";
 import { revalidateUserCache } from "@/lib/cache";
@@ -11,7 +12,8 @@ export async function incrementLinkedGoals(
   userId: string,
   linkType: GoalLinkType,
   refDate = new Date(),
-  amount = 1
+  amount = 1,
+  tx: Prisma.TransactionClient = prisma
 ) {
   // Nothing to count (e.g. a learning entry logged with 0 hours).
   if (!(amount > 0)) return;
@@ -23,7 +25,7 @@ export async function incrementLinkedGoals(
   let updated = false;
 
   for (const { period, periodKey } of periodKeys) {
-    const goals = await prisma.goal.findMany({
+    const goals = await tx.goal.findMany({
       where: {
         userId,
         deletedAt: null,
@@ -38,20 +40,20 @@ export async function incrementLinkedGoals(
     for (const goal of goals) {
       updated = true;
       const next = goal.currentValue + amount;
-      await prisma.goal.update({
+      await tx.goal.update({
         where: { id: goal.id },
         data: {
           currentValue: next,
           status: next >= (goal.targetValue ?? 1) ? "completed" : "active",
         },
       });
-      await prisma.goalCheckIn.create({
+      await tx.goalCheckIn.create({
         data: { goalId: goal.id, value: amount, note: autoNote(linkType) },
       });
     }
   }
 
-  if (updated) {
+  if (updated && tx === prisma) {
     revalidateUserCache(userId, "goals", "dashboard");
   }
 }

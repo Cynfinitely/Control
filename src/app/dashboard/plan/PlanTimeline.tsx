@@ -399,6 +399,13 @@ export default function PlanTimeline({
       try {
         const fd = new FormData();
         fd.set("id", action.id);
+        if (action.type === "toggle")
+          fd.set(
+            "target",
+            blocks.find(b => b.id === action.id)?.status === "done"
+              ? "planned"
+              : "done"
+          );
         result = await fn(fd);
       } catch {
         result = { ok: false, error: "Couldn't save — try again" };

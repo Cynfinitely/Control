@@ -65,6 +65,7 @@ export default function ActionForm({
   async function run(formData: FormData) {
     let result: unknown;
     try {
+      formData.set("requestId", crypto.randomUUID());
       result = await action(formData);
     } catch (err) {
       if (isNavigationError(err)) throw err;

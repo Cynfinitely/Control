@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { clearDevice } from "@/lib/mobile/device";
 import { signOut } from "next-auth/react";
 import { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
@@ -139,7 +140,14 @@ export default function UserMenu({
             </Link>
             <button
               type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={async () => {
+                if (
+                  await clearDevice().catch(() =>
+                    confirm("Storage unavailable. Sign out anyway?")
+                  )
+                )
+                  await signOut({ callbackUrl: "/login" });
+              }}
               className="btn-ghost btn-sm min-h-[40px]"
             >
               <Icon name="logout" className="h-4 w-4" />

@@ -10,6 +10,7 @@ export type TodoItem = {
   category: string | null;
   dueDate: Date | null;
   createdAt: Date;
+  updatedAt?: Date;
   position: number;
   timeSlot: string | null;
 };
@@ -20,6 +21,7 @@ function reviveTodos(rows: TodoItem[]): TodoItem[] {
     ...t,
     dueDate: t.dueDate ? coerceDate(t.dueDate) : null,
     createdAt: coerceDate(t.createdAt),
+    updatedAt: t.updatedAt && coerceDate(t.updatedAt),
   }));
 }
 
@@ -52,6 +54,7 @@ export async function getDayTodos(
           category: true,
           dueDate: true,
           createdAt: true,
+          updatedAt: true,
           position: true,
           timeSlot: true,
         },
@@ -76,6 +79,7 @@ export async function getBacklogTodos(userId: string): Promise<TodoItem[]> {
           category: true,
           dueDate: true,
           createdAt: true,
+          updatedAt: true,
           position: true,
           timeSlot: true,
         },

@@ -20,9 +20,14 @@ export type TodoPatch = {
   dueDate: string;
 };
 
-export function patchFormData(id: string, patch: TodoPatch): FormData {
+export function patchFormData(
+  id: string,
+  patch: TodoPatch,
+  version?: Date
+): FormData {
   const fd = new FormData();
   fd.set("id", id);
+  fd.set("version", version?.toISOString() ?? "");
   fd.set("title", patch.title);
   fd.set("priority", patch.priority);
   fd.set("category", patch.category ?? "");

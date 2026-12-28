@@ -1,4 +1,5 @@
 "use server";
+import { syncLinkedStatus } from "@/lib/plan/status";
 
 import { prisma } from "@/lib/db";
 import { getUserId, str, parseDate, optStr } from "@/lib/actions";
@@ -161,46 +162,21 @@ export async function togglePlanBlockStatus(
   });
   if (!block) return failure("Block not found — it may have been deleted.");
 
-  const nextStatus = block.status === "done" ? "planned" : "done";
-
-  if (nextStatus === "done" && block.linkType === "todo" && block.linkId) {
-    await prisma.todo.updateMany({
-      where: { id: block.linkId, userId, status: "open" },
-      data: { status: "done", completedAt: new Date() },
+  const nextStatus = str(formData.get("target"));
+  if (nextStatus !== "done" && nextStatus !== "planned")
+    return failure("Choose a status");
+  if (block.status !== nextStatus) {
+    const changed = await prisma.$transaction(async tx => {
+      const result = await tx.planBlock.updateMany({
+        where: { id, userId, deletedAt: null, status: block.status },
+        data: { status: nextStatus },
+      });
+      if (result.count) await syncLinkedStatus(tx, userId, block, nextStatus);
+      return result.count;
     });
-  } else if (
-    nextStatus === "planned" &&
-    block.linkType === "todo" &&
-    block.linkId
-  ) {
-    await prisma.todo.updateMany({
-      where: { id: block.linkId, userId, status: "done" },
-      data: { status: "open", completedAt: null },
-    });
+    if (!changed) return failure("Plan changed. Refresh first.");
+    if (block.linkType === "followup") invalidateNetworking(userId);
   }
-
-  if (nextStatus === "done" && block.linkType === "followup" && block.linkId) {
-    await prisma.followUp.updateMany({
-      where: { id: block.linkId, userId, done: false },
-      data: { done: true, completedAt: new Date() },
-    });
-    invalidateNetworking(userId);
-  } else if (
-    nextStatus === "planned" &&
-    block.linkType === "followup" &&
-    block.linkId
-  ) {
-    await prisma.followUp.updateMany({
-      where: { id: block.linkId, userId, done: true },
-      data: { done: false, completedAt: null },
-    });
-    invalidateNetworking(userId);
-  }
-
-  await prisma.planBlock.updateMany({
-    where: { id, userId },
-    data: { status: nextStatus },
-  });
   invalidate(userId);
   return success();
 }

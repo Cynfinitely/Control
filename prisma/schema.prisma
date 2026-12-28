@@ -16,6 +16,9 @@ datasource db {
 // ----------------------------------------------------------------------------
 
 model User {
+  devices MobileDevice[]
+  mobileWrites MobileWrite[]
+  dashboardOrder String?
   id              String    @id @default(cuid())
   email           String    @unique
   name            String?
@@ -1429,4 +1432,25 @@ model ReminderDelivery {
   @@unique([userId, dateKey, slot])
   @@index([userId, claimedAt])
   @@index([status, nextAttemptAt])
+}
+
+model MobileDevice {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fingerprint String @unique
+  endpointEnc String
+  preferences String
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+}
+
+model MobileWrite {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operation String
+  digest String
+  createdAt DateTime @default(now())
+  @@unique([userId, operation])
 }

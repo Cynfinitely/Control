@@ -3,7 +3,8 @@
 import Link from "next/link";
 import clsx from "clsx";
 import Icon from "@/components/Icon";
-import { openCommandPalette } from "@/components/CommandPalette";
+import QuickAdd from "../mobile/QuickAdd";
+import type { ModuleId } from "@/lib/modules";
 import { isNavActive, type NavItem } from "@/lib/nav";
 
 const ITEM =
@@ -12,12 +13,14 @@ const ITEM =
 /** Bottom navigation for phones: a few key pages, Search and the full menu. */
 export default function MobileTabBar({
   tabs,
+  disabled,
   pathname,
   menuOpen,
   onMenu,
   menuButtonRef,
 }: {
   tabs: NavItem[];
+  disabled: ModuleId[];
   pathname: string;
   menuOpen: boolean;
   onMenu: () => void;
@@ -29,11 +32,12 @@ export default function MobileTabBar({
       className="glass fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/90 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg dark:border-slate-700 dark:bg-slate-900/90 md:hidden"
     >
       <div className="mx-auto flex max-w-md items-stretch gap-1">
-        {tabs.map(tab => {
+        {tabs.map((tab, i) => {
           const active = isNavActive(pathname, tab.href);
           return (
             <Link
               key={tab.href}
+              style={{ order: i < 2 ? i : 3 }}
               href={tab.href}
               prefetch={false}
               aria-current={active ? "page" : undefined}
@@ -56,17 +60,9 @@ export default function MobileTabBar({
             </Link>
           );
         })}
+        <QuickAdd disabled={disabled} />
         <button
-          type="button"
-          onClick={openCommandPalette}
-          className={clsx(ITEM, "text-slate-500 dark:text-slate-400")}
-        >
-          <span className="flex h-7 w-12 items-center justify-center">
-            <Icon name="search" className="h-5 w-5" />
-          </span>
-          Search
-        </button>
-        <button
+          style={{ order: 4 }}
           ref={menuButtonRef}
           type="button"
           onClick={onMenu}

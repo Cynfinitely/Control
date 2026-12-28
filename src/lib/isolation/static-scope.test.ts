@@ -39,6 +39,9 @@ const REVIEWED: Record<string, number> = {
   "src/app/dashboard/religious/actions.ts::qazaPrayer.delete": 2,
   "src/lib/goal-links.ts::goal.update": 2,
 
+  // The target meal must occur in the same transaction’s user-scoped snapshot.
+  "src/lib/mobile/data.ts::shoppingItem.create": 1,
+
   // Child tables without their own userId; the parent is ownership-checked first.
   "src/app/dashboard/calendar/actions.ts::calendarEventException.upsert": 2,
   "src/app/dashboard/exercise/actions.ts::exerciseSet.aggregate": 1,

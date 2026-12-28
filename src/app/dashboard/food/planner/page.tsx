@@ -183,6 +183,11 @@ export default async function PlannerPage(props: {
                     className="flex min-h-[44px] items-center gap-3"
                   >
                     <input type="hidden" name="id" value={s.id} />
+                    <input
+                      type="hidden"
+                      name="target"
+                      value={s.checked ? "no" : "yes"}
+                    />
                     <CheckButton
                       type="submit"
                       checked={s.checked}

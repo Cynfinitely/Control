@@ -485,6 +485,7 @@ export default function GoalList({
 
   function handleIncrement(id: string, note?: string) {
     const fd = idForm(id);
+    fd.set("requestId", crypto.randomUUID());
     if (note) fd.set("note", note);
     runAction({ type: "increment", id }, () => incrementGoal(fd));
   }

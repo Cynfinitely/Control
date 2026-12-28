@@ -1,3 +1,4 @@
+import { pushDue } from "@/lib/mobile/dispatch";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateUserCache } from "@/lib/cache";
@@ -30,5 +31,6 @@ export async function GET(req: NextRequest) {
   const summary = await dispatchDue({
     onMaterialized: userId => revalidateUserCache(userId, "plan", "dashboard"),
   });
-  return NextResponse.json({ ok: true, ...summary });
+  const push = await pushDue().catch(() => ({ failed: 1, sent: 0 }));
+  return NextResponse.json({ ok: true, ...summary, push });
 }

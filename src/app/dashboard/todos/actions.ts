@@ -1,4 +1,5 @@
 "use server";
+import { once } from "@/lib/mobile/once";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -61,18 +62,20 @@ export async function createTodo(formData: FormData): Promise<ActionResult> {
   const dueDate = parseOptionalDate(formData.get("dueDate"));
   const inBacklog = str(formData.get("destination")) === "backlog";
   const position = inBacklog ? 0 : await nextPosition(userId, dayDate);
-  await prisma.todo.create({
-    data: {
-      userId,
-      title,
-      dayDate,
-      inBacklog,
-      priority,
-      category,
-      dueDate,
-      position,
-      timeSlot,
-    },
+  await once(userId, "createTodo", formData, async tx => {
+    await tx.todo.create({
+      data: {
+        userId,
+        title,
+        dayDate,
+        inBacklog,
+        priority,
+        category,
+        dueDate,
+        position,
+        timeSlot,
+      },
+    });
   });
   invalidate(userId);
   return success(inBacklog ? "Added to backlog" : "Todo added");
@@ -84,15 +87,32 @@ export async function toggleTodo(formData: FormData): Promise<ActionResult> {
   const userId = await getUserId();
   const id = str(formData.get("id"));
   if (!id) return failure("Invalid todo");
-  const openToDone = await prisma.todo.updateMany({
-    where: { id, userId, status: "open" },
-    data: { status: "done", completedAt: new Date() },
+  const target = str(formData.get("target"));
+  const version = z.string().datetime().safeParse(formData.get("version"));
+  if (!version.success || (target !== "done" && target !== "open"))
+    return failure("Refresh the task and try again");
+  const changed = await prisma.todo.updateMany({
+    where: {
+      id,
+      userId,
+      deletedAt: null,
+      updatedAt: new Date(version.data),
+      status: target === "done" ? "open" : "done",
+    },
+    data: {
+      status: target,
+      completedAt: target === "done" ? new Date() : null,
+    },
   });
-  if (openToDone.count === 0) {
-    await prisma.todo.updateMany({
-      where: { id, userId, status: "done" },
-      data: { status: "open", completedAt: null },
+  if (!changed.count) {
+    const current = await prisma.todo.findFirst({
+      where: { id, userId, deletedAt: null },
+      select: { status: true },
     });
+    if (current?.status !== target)
+      return failure(
+        "Task changed on another device. Review it and try again."
+      );
   }
   invalidate(userId);
   return success();
@@ -132,11 +152,14 @@ export async function updateTodo(formData: FormData): Promise<ActionResult> {
     return failure(parsed.error.issues[0]?.message ?? "Invalid todo");
   }
   const { id, dueDate, ...data } = parsed.data;
+  const version = z.string().datetime().safeParse(formData.get("version"));
+  if (!version.success) return failure("Refresh this task first");
   const result = await prisma.todo.updateMany({
-    where: { id, userId, deletedAt: null },
+    where: { id, userId, deletedAt: null, updatedAt: new Date(version.data) },
     data: { ...data, dueDate: parseOptionalDate(dueDate) },
   });
-  if (result.count === 0) return failure("Todo not found");
+  if (result.count === 0)
+    return failure("Task changed on another device. Refresh before editing.");
   invalidate(userId);
   return success("Todo updated");
 }

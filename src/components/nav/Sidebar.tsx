@@ -122,6 +122,13 @@ export default function Sidebar({
         <div className="flex h-14 items-center gap-1 pl-4 pr-1">
           <Logo href="/dashboard" variant="full" className="text-lg" />
           <div className="ml-auto flex items-center">
+            <button
+              className="btn-ghost min-h-11"
+              onClick={openCommandPalette}
+              aria-label="Search"
+            >
+              <Icon name="search" className="h-5 w-5" />
+            </button>
             <NotificationBell align="right" />
           </div>
         </div>
@@ -243,6 +250,7 @@ export default function Sidebar({
       </aside>
 
       <MobileTabBar
+        disabled={disabledModules}
         tabs={mobileTabs(disabledModules)}
         pathname={pathname}
         menuOpen={open}

@@ -1,4 +1,5 @@
 "use server";
+import { once } from "@/lib/mobile/once";
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
@@ -95,19 +96,21 @@ export async function logFood(formData: FormData): Promise<ActionResult> {
   const eatenAt =
     (await readEatenAt(formData, userId)) ??
     (formData.get("date") ? null : new Date());
-  await prisma.foodLogEntry.create({
-    data: {
-      userId,
-      name,
-      meal: optStr(formData.get("meal")),
-      items: readItemsText(formData),
-      note: optStr(formData.get("note")),
-      hunger: readHunger(formData),
-      eatenAt,
-      date: readDay(formData, eatenAt),
-      defaultMealId: defaultMeal?.id ?? null,
-      ...readNutrition(formData),
-    },
+  await once(userId, "logFood", formData, async tx => {
+    await tx.foodLogEntry.create({
+      data: {
+        userId,
+        name,
+        meal: optStr(formData.get("meal")),
+        items: readItemsText(formData),
+        note: optStr(formData.get("note")),
+        hunger: readHunger(formData),
+        eatenAt,
+        date: readDay(formData, eatenAt),
+        defaultMealId: defaultMeal?.id ?? null,
+        ...readNutrition(formData),
+      },
+    });
   });
   invalidateFood(userId);
   return success("Logged");
@@ -471,17 +474,14 @@ export async function toggleShoppingItem(
 ): Promise<ActionResult> {
   const userId = await getUserId();
   const id = str(formData.get("id"));
-  const toChecked = await prisma.shoppingItem.updateMany({
-    where: { id, checked: false, mealPlanItem: { userId } },
-    data: { checked: true },
+  const target = str(formData.get("target"));
+  if (target !== "yes" && target !== "no")
+    return failure("Invalid shopping state");
+  const updated = await prisma.shoppingItem.updateMany({
+    where: { id, mealPlanItem: { userId, deletedAt: null } },
+    data: { checked: target === "yes" },
   });
-  if (toChecked.count === 0) {
-    const toUnchecked = await prisma.shoppingItem.updateMany({
-      where: { id, checked: true, mealPlanItem: { userId } },
-      data: { checked: false },
-    });
-    if (toUnchecked.count === 0) return failure("Shopping item not found");
-  }
+  if (!updated.count) return failure("Shopping item not found");
   invalidatePlanner(userId);
   return success();
 }
