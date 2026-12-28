@@ -134,7 +134,13 @@ export default function TodoList({
   }
 
   function handleToggle(id: string) {
-    runAction({ type: "toggle", id }, () => idAction(toggleTodo)(id));
+    const todo = optimisticTodos.find(t => t.id === id);
+    if (!todo) return;
+    const fd = new FormData();
+    fd.set("id", id);
+    fd.set("target", todo.status === "open" ? "done" : "open");
+    fd.set("version", todo.updatedAt?.toISOString() ?? "");
+    runAction({ type: "toggle", id }, () => toggleTodo(fd));
   }
 
   function handleDelete(id: string) {
@@ -161,7 +167,14 @@ export default function TodoList({
     setEditingId(null);
     runAction(
       { type: "edit", id, patch },
-      () => updateTodo(patchFormData(id, patch)),
+      () =>
+        updateTodo(
+          patchFormData(
+            id,
+            patch,
+            initialTodos.find(t => t.id === id)?.updatedAt
+          )
+        ),
       { message: "Todo updated" }
     );
   }

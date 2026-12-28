@@ -39,7 +39,9 @@ export default function BacklogRow({
 
   function handleSave(patch: TodoPatch) {
     startTransition(async () => {
-      const res = await updateTodo(patchFormData(id, patch)).catch(() => null);
+      const res = await updateTodo(
+        patchFormData(id, patch, todo.updatedAt)
+      ).catch(() => null);
       if (!res?.ok) {
         error(res && !res.ok ? res.error : "Couldn't save — try again");
         return;

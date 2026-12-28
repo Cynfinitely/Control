@@ -8,6 +8,7 @@ import "./themes.css";
 export const metadata: Metadata = {
   title: { default: "Control", template: "%s · Control" },
   description: "Your personal life management helper",
+  appleWebApp: { capable: true, title: "Control", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },

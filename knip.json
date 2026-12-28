@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/check-cross-user-links.mjs"],
+  "entry": ["public/sw.js", "scripts/check-cross-user-links.mjs"],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": [],
   "ignoreDependencies": ["husky", "postcss-load-config"]

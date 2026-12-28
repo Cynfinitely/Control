@@ -1,4 +1,5 @@
 "use server";
+import { once } from "@/lib/mobile/once";
 
 import { prisma } from "@/lib/db";
 import { getUserId, str, num, optStr } from "@/lib/actions";
@@ -62,25 +63,27 @@ export async function incrementGoal(formData: FormData): Promise<ActionResult> {
   const id = str(formData.get("id"));
   if (!id) return failure("Invalid goal");
   const note = optStr(formData.get("note"));
-  await prisma.goal.updateMany({
-    where: { id, userId, type: "numeric" },
-    data: { currentValue: { increment: 1 } },
-  });
-  const goal = await prisma.goal.findFirst({
-    where: { id, userId, type: "numeric" },
-    select: { currentValue: true, targetValue: true },
-  });
-  if (goal) {
-    await prisma.goalCheckIn.create({
-      data: { goalId: id, value: 1, note },
+  await once(userId, "incrementGoal", formData, async tx => {
+    await tx.goal.updateMany({
+      where: { id, userId, type: "numeric" },
+      data: { currentValue: { increment: 1 } },
     });
-    if (goal.currentValue >= (goal.targetValue ?? 1)) {
-      await prisma.goal.updateMany({
-        where: { id, userId, status: "active" },
-        data: { status: "completed" },
+    const goal = await tx.goal.findFirst({
+      where: { id, userId, type: "numeric" },
+      select: { currentValue: true, targetValue: true },
+    });
+    if (goal) {
+      await tx.goalCheckIn.create({
+        data: { goalId: id, value: 1, note },
       });
+      if (goal.currentValue >= (goal.targetValue ?? 1)) {
+        await tx.goal.updateMany({
+          where: { id, userId, status: "active" },
+          data: { status: "completed" },
+        });
+      }
     }
-  }
+  });
   invalidate(userId);
   return success();
 }

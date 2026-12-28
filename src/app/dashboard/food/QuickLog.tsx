@@ -81,6 +81,7 @@ export default function QuickLog({
   ) {
     fd.set("day", dayValue);
     fd.set("time", time);
+    fd.set("requestId", crypto.randomUUID());
     startTransition(async () => {
       const result = await action(fd);
       if (result.ok) {

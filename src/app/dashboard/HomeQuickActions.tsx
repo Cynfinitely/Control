@@ -47,20 +47,45 @@ const QUICK_ACTIONS: {
     icon: "book",
     module: "journal",
   },
+  {
+    href: "/dashboard/habits",
+    label: "Log habit",
+    icon: "check",
+    module: "habits",
+  },
+  {
+    href: "/dashboard/exercise?tab=body",
+    label: "Record weight",
+    icon: "dumbbell",
+    module: "exercise",
+  },
+  {
+    href: "/dashboard/work#work-log",
+    label: "Work log",
+    icon: "briefcase",
+    module: "work",
+  },
 ];
 
 export default function HomeQuickActions({
   disabledModules,
+  onExpense,
+  onDismiss,
 }: {
   disabledModules: ModuleId[];
+  onExpense?: () => void;
+  onDismiss?: () => void;
 }) {
   const actions = moduleFilter(disabledModules).keep(QUICK_ACTIONS);
   return (
-    <section aria-labelledby="quick-actions-title">
-      <h2 id="quick-actions-title" className="section-title mb-3">
-        Quick actions
-      </h2>
+    <section aria-label="Quick actions">
+      <h2 className="section-title mb-3">Quick actions</h2>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {onExpense && !disabledModules.includes("budget") && (
+          <button className="btn-ghost touch-target" onClick={onExpense}>
+            Add expense
+          </button>
+        )}
         {actions.map(q => (
           <Link
             key={q.href}
@@ -73,7 +98,10 @@ export default function HomeQuickActions({
         ))}
         <button
           type="button"
-          onClick={openCommandPalette}
+          onClick={() => {
+            onDismiss?.();
+            openCommandPalette();
+          }}
           className="btn-ghost touch-target justify-start sm:justify-center"
           aria-keyshortcuts="Meta+K Control+K"
         >

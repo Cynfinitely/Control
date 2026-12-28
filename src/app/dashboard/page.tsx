@@ -1,3 +1,4 @@
+import Sections from "@/components/mobile/Sections";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -69,7 +70,12 @@ export default async function DashboardHome() {
   const sessionUser = await requireUser();
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: sessionUser.id },
-    select: { name: true, timezone: true, createdAt: true },
+    select: {
+      dashboardOrder: true,
+      name: true,
+      timezone: true,
+      createdAt: true,
+    },
   });
   const now = new Date();
   // The account's local date, so Today flips at the user's midnight.
@@ -342,31 +348,49 @@ export default async function DashboardHome() {
         >
           {showMainColumn && (
             <div className="min-w-0 lg:col-span-2">
-              {habits && <HomeHabitsCard habits={habits} todayKey={todayKey} />}
-              {todayTodos && (
-                <HomeTodosCard
-                  todos={todayTodos}
-                  dayValue={todayKey}
-                  overdueCount={stats.overdueTodos}
-                />
-              )}
-              {planPreview && planStats && (
-                <PlanPreview
-                  blocks={planPreview.blocks}
-                  stats={planStats}
-                  currentBlockId={planPreview.currentBlockId}
-                  isToday
-                />
-              )}
-              {dayMode && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-muted">Today&apos;s mode</span>
-                  <DayModeSwitcher dateKey={todayKey} mode={dayMode} compact />
-                </div>
-              )}
-              {planSchedule?.autoApply && planStats?.totalBlocks === 0 && (
-                <AutoMaterialize dateKey={todayKey} />
-              )}
+              <Sections
+                order={user.dashboardOrder}
+                habits={
+                  habits && (
+                    <HomeHabitsCard habits={habits} todayKey={todayKey} />
+                  )
+                }
+                tasks={
+                  todayTodos && (
+                    <HomeTodosCard
+                      todos={todayTodos}
+                      dayValue={todayKey}
+                      overdueCount={stats.overdueTodos}
+                    />
+                  )
+                }
+                plan={
+                  <>
+                    {planPreview && planStats && (
+                      <PlanPreview
+                        blocks={planPreview.blocks}
+                        stats={planStats}
+                        currentBlockId={planPreview.currentBlockId}
+                        isToday
+                      />
+                    )}
+                    {dayMode && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                        <span className="text-muted">Today&apos;s mode</span>
+                        <DayModeSwitcher
+                          dateKey={todayKey}
+                          mode={dayMode}
+                          compact
+                        />
+                      </div>
+                    )}
+                    {planSchedule?.autoApply &&
+                      planStats?.totalBlocks === 0 && (
+                        <AutoMaterialize dateKey={todayKey} />
+                      )}
+                  </>
+                }
+              />
             </div>
           )}
           {showGlance && (

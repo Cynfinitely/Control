@@ -1,3 +1,4 @@
+import Sync from "@/components/mobile/Sync";
 import Providers from "@/components/Providers";
 import Sidebar from "@/components/nav/Sidebar";
 import CommandPalette from "@/components/CommandPalette";
@@ -35,6 +36,10 @@ export default async function DashboardLayout({
           className="min-w-0 flex-1 overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-[var(--header-h)] outline-none md:pb-0"
         >
           <ModulesProvider disabled={disabledModules}>
+            <Sync
+              build={process.env.VERCEL_GIT_COMMIT_SHA ?? "local"}
+              owner={user.id}
+            />
             <MainContainer>{children}</MainContainer>
           </ModulesProvider>
         </main>

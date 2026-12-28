@@ -1,3 +1,4 @@
+import MobileSettings from "@/components/mobile/Settings";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
       />
 
       <div className="space-y-6">
+        <MobileSettings />
         <ProfileForm
           name={user.name ?? ""}
           email={user.email}

@@ -5,7 +5,7 @@ export function cacheTag(scope: string, userId: string) {
 }
 
 export function revalidateUserCache(userId: string, ...scopes: string[]) {
-  for (const scope of scopes) {
+  for (const scope of [...scopes, "mobile"]) {
     // Expire immediately so the next read after a write sees fresh data.
     revalidateTag(cacheTag(scope, userId), { expire: 0 });
   }

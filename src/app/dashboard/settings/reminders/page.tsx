@@ -40,7 +40,7 @@ export default async function RemindersPage() {
       },
     }),
     prisma.reminderDelivery.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, slot: { in: [...REMINDER_SLOTS] } },
       orderBy: { claimedAt: "desc" },
       take: 8,
       select: {
